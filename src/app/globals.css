@@ -1,0 +1,8 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "./estilos/base.css";
+@import "./estilos/puerta.css";
+@import "./estilos/iconos.css";
+@import "./estilos/control-aire.css";
+@import "./estilos/accesos.css";
+@import "./estilos/panel.css";

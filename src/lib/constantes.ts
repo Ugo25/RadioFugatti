@@ -1,0 +1,1 @@
+export const ORIGEN_SENAL = Date.UTC(2026, 0, 1);

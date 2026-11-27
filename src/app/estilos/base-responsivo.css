@@ -1,0 +1,288 @@
+@media (min-width: 700px) {
+  .fugatti-wrapper {
+    max-width: 440px;
+  }
+  .fugatti-tarjeta {
+    padding: 24px 24px 26px;
+    border-radius: 32px;
+  }
+  .fugatti-portada {
+    border-radius: 20px;
+  }
+  .fugatti-info {
+    margin-top: 20px;
+  }
+  .fugatti-titulo {
+    font-size: 1.75rem;
+  }
+  .fugatti-pie {
+    padding-top: 22px;
+  }
+}
+@media (min-width: 1024px) {
+  .fugatti-header {
+    margin-top: auto;
+  }
+  .fugatti-header h1 {
+    font-size: clamp(3.4rem, 5vw, 5.5rem);
+  }
+  .fugatti-header-linea {
+    margin-top: 12px;
+    font-size: 1.0625rem;
+  }
+  .fugatti-creditos {
+    margin-top: 12px;
+  }
+  .fugatti-wrapper {
+    max-width: 460px;
+    margin-bottom: 24px;
+  }
+}
+@media (max-width: 600px) {
+  .fugatti {
+    padding: max(14px, env(safe-area-inset-top))
+      max(12px, env(safe-area-inset-right))
+      max(28px, calc(env(safe-area-inset-bottom) + 12px))
+      max(12px, env(safe-area-inset-left));
+  }
+  .fugatti-header {
+    margin: 2px 0 12px;
+  }
+  .fugatti-header h1 {
+    font-size: clamp(2.75rem, 13vw, 4.75rem);
+  }
+  .fugatti-header-linea {
+    margin-top: 8px;
+  }
+  .fugatti-wrapper {
+    width: min(100%, max(292px, calc(100svh - 405px)));
+  }
+  .fugatti-tarjeta {
+    padding: 12px 12px 14px;
+  }
+  .fugatti-portada {
+    border-radius: 16px;
+  }
+  .fugatti-info {
+    margin-top: 10px;
+  }
+  .fugatti-artista {
+    font-size: 1rem;
+  }
+  .fugatti-progreso {
+    margin-top: 10px;
+  }
+  .fugatti-controles {
+    margin-top: 10px;
+  }
+  .fugatti-cta {
+    width: 64px;
+    height: 64px;
+  }
+  .fugatti-cta svg {
+    width: 26px;
+    height: 26px;
+  }
+}
+@media (max-width: 600px) and (max-height: 880px) {
+  .fugatti {
+    padding-top: max(10px, env(safe-area-inset-top));
+    padding-bottom: max(20px, calc(env(safe-area-inset-bottom) + 8px));
+  }
+  .fugatti-header {
+    margin-bottom: 8px;
+  }
+  .fugatti-creditos {
+    margin-top: 4px;
+  }
+
+  .fugatti-enlaces {
+    margin-top: 8px;
+  }
+  .fugatti-controles {
+    margin-top: 8px;
+  }
+  .fugatti-cta {
+    width: 56px;
+    height: 56px;
+  }
+  .fugatti-cta svg {
+    width: 24px;
+    height: 24px;
+  }
+  .fugatti-aviso {
+    margin-top: 6px;
+    font-size: 0.6875rem;
+  }
+  .fugatti-botones-detalle {
+    margin-top: 8px;
+  }
+  .fugatti-boton-detalle {
+    min-height: 38px;
+    font-size: 0.8125rem;
+    padding: 8px 8px;
+  }
+  .fugatti-boton-detalle svg {
+    width: 16px;
+    height: 16px;
+  }
+  .fugatti-pie {
+    padding-top: 8px;
+  }
+}
+@media (max-width: 360px) {
+  .fugatti {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .fugatti-tarjeta {
+    padding: 14px 12px 16px;
+    border-radius: 22px;
+  }
+  .fugatti-portada {
+    border-radius: 14px;
+  }
+  .fugatti-info {
+    gap: 10px;
+  }
+  .fugatti-titulo {
+    font-size: 1.4375rem;
+  }
+  .fugatti-oyentes {
+    padding: 4px 8px;
+    font-size: 0.75rem;
+  }
+  .fugatti-boton-detalle {
+    min-height: 42px;
+    font-size: 0.8125rem;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .fugatti {
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .fugatti-header {
+    margin: 0 0 8px;
+  }
+  .fugatti-header h1 {
+    font-size: clamp(1.6rem, 6svh, 2.4rem);
+  }
+  .fugatti-header-linea {
+    margin-top: 4px;
+    font-size: 0.8125rem;
+  }
+  .fugatti-creditos {
+    margin-top: 4px;
+  }
+  .fugatti-wrapper {
+    width: min(100%, 640px);
+    gap: 8px;
+  }
+  .fugatti-tarjeta {
+    display: grid;
+    grid-template-columns: minmax(110px, 150px) 1fr;
+    gap: 4px 18px;
+    align-items: center;
+    align-content: center;
+    padding: 12px 14px;
+    border-radius: 20px;
+  }
+  .fugatti-portada {
+    grid-column: 1;
+    grid-row: 1 / span 6;
+    width: 100%;
+    margin: 0;
+    border-radius: 14px;
+  }
+  .fugatti-info,
+  .fugatti-progreso,
+  .fugatti-controles,
+  .fugatti-aviso,
+  .fugatti-botones-detalle {
+    grid-column: 2;
+    margin-top: 0;
+  }
+  .fugatti-titulo {
+    font-size: 1.1875rem;
+  }
+  .fugatti-artista {
+    font-size: 0.9375rem;
+  }
+  .fugatti-album {
+    font-size: 0.8125rem;
+  }
+  .fugatti-cta {
+    width: 48px;
+    height: 48px;
+  }
+  .fugatti-cta svg {
+    width: 22px;
+    height: 22px;
+  }
+  .fugatti-aviso {
+    font-size: 0.6875rem;
+  }
+  .fugatti-botones-detalle {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .fugatti-boton-detalle-ancho {
+    grid-column: auto;
+  }
+  .fugatti-boton-detalle {
+    min-height: 36px;
+    padding: 6px 8px;
+    font-size: 0.8125rem;
+  }
+  .fugatti-boton-detalle svg {
+    width: 15px;
+    height: 15px;
+  }
+  .fugatti-enlaces {
+    margin-top: 6px;
+  }
+  .fugatti-pie {
+    padding-top: 6px;
+    font-size: 0.6875rem;
+  }
+  .fugatti-hoja {
+    max-height: 90dvh;
+    border-radius: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fugatti-portada.sonando,
+  .fugatti-fase-punto {
+    animation: none;
+  }
+  .fugatti-cta,
+  .fugatti-boton-detalle,
+  .fugatti-red {
+    transition: none;
+  }
+  .fugatti-progreso-barra.sonando {
+    transition: none;
+  }
+  .fugatti-hoja[open] {
+    animation: none;
+  }
+}
+.fugatti-aviso-enlace {
+  display: block;
+  width: fit-content;
+  margin: 6px auto 0;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--relleno);
+  color: var(--texto);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  border: 1px solid color-mix(in srgb, var(--texto) 22%, transparent);
+}
+.fugatti-aviso-enlace:hover {
+  border-color: var(--texto);
+}
+

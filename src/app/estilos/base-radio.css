@@ -1,0 +1,1051 @@
+.fugatti {
+  --fondo: #1d1d1d;
+  --texto: #222222;
+  --texto-2: rgba(34, 34, 34, 0.68);
+  --texto-3: rgba(34, 34, 34, 0.55);
+  --crema: #f5f5f2;
+  --crema-2: rgba(245, 245, 242, 0.72);
+  --crema-3: rgba(245, 245, 242, 0.55);
+
+  --boton: #101010;
+  --boton-borde: rgba(255, 255, 255, 0.28);
+  --boton-borde-fuerte: rgba(255, 255, 255, 0.5);
+  --foco: #ffffff;
+
+  --vidrio: rgba(12, 12, 13, 0.42);
+  --vidrio-borde: rgba(255, 255, 255, 0.14);
+  --relleno: rgba(255, 255, 255, 0.07);
+  --relleno-2: rgba(255, 255, 255, 0.13);
+
+  --hoja-fondo: rgba(12, 12, 13, 0.38);
+  --hoja-borde: rgba(255, 255, 255, 0.14);
+
+  --icono-sem-letra: #9db8d8;
+  --icono-sem-cartel: #c4b8ec;
+  --icono-sem-sobre: #8fd0d8;
+  --sistema:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue",
+    "Segoe UI", Roboto, Arial, sans-serif;
+
+  --display: "Sanguine Frost", ui-rounded, "SF Pro Rounded", var(--sistema);
+  position: relative;
+  min-height: 100vh;
+  min-height: 100svh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: var(--sistema);
+  color: #ffffff;
+  background: var(--fondo);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  padding: max(20px, env(safe-area-inset-top)) 16px
+    max(28px, env(safe-area-inset-bottom));
+}
+.fugatti a {
+  color: inherit;
+}
+.fugatti button {
+  font: inherit;
+}
+.fugatti :focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+.solo-lectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.fugatti-fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  contain: paint;
+  pointer-events: none;
+  background: var(--fondo);
+}
+.fugatti-fondo-capa {
+  position: absolute;
+  inset: -12%;
+  background-size: cover;
+  background-position: center;
+  filter: blur(50px) saturate(1.4);
+  opacity: 0.85;
+  transform: scale(1.1);
+}
+.fugatti-fondo-capa.fugatti-fondo-entra {
+  animation: fugatti-fondo-entra 1.6s ease both;
+}
+@keyframes fugatti-fondo-entra {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.85;
+  }
+}
+.fugatti-fondo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(8, 8, 8, 0.35), rgba(8, 8, 8, 0.5));
+}
+.fugatti-header {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  color: var(--crema);
+  margin: 6px 0 22px;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.25);
+}
+.fugatti-header h1 {
+  font-family: var(--display);
+  font-weight: 400;
+
+  font-size: clamp(2.2rem, 12vw, 3.75rem);
+  line-height: 1.05;
+  letter-spacing: 0;
+}
+.fugatti-inicial {
+  font-size: 1.18em;
+  margin-right: 0.01em;
+}
+
+.fugatti-header-logo {
+  display: flex;
+  justify-content: center;
+}
+.fugatti-header-logo-img {
+  height: clamp(4rem, 15vw, 9rem);
+  width: auto;
+  max-width: min(100%, 620px);
+  object-fit: contain;
+}
+.fugatti-header-linea {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.fugatti-creditos {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.fugatti-creditos > span {
+  opacity: 0.85;
+}
+.fugatti-red {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.28);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+
+  color: #ffffff;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+.fugatti-red::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+}
+.fugatti-red:hover {
+  background: rgba(0, 0, 0, 0.42);
+}
+.fugatti-red svg {
+  width: 15px;
+  height: 15px;
+}
+.fugatti-header :focus-visible {
+  outline-color: var(--crema);
+}
+.fugatti-fase {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 8px;
+  border-radius: 999px;
+  background: rgba(247, 234, 210, 0.16);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-shadow: none;
+}
+.fugatti-fase-punto {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ffffff;
+  animation: fugatti-latido 1.6s ease-in-out infinite;
+}
+.fugatti-fase-vivo .fugatti-fase-punto {
+  background: #ff453a;
+}
+@keyframes fugatti-latido {
+  50% {
+    opacity: 0.35;
+  }
+}
+.fugatti-wrapper {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 400px;
+}
+.fugatti-tarjeta {
+  width: 100%;
+  background: var(--vidrio);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
+  backdrop-filter: blur(40px) saturate(180%);
+  border: 1px solid var(--vidrio-borde);
+  border-radius: 28px;
+  box-shadow: 0 30px 60px -24px rgba(0, 0, 0, 0.4);
+  padding: 20px 20px 22px;
+}
+.fugatti-portada {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 18px;
+  overflow: hidden;
+
+  box-shadow: 0 30px 60px -18px rgba(0, 0, 0, 0.55);
+}
+
+.fugatti-portada.sonando {
+  animation: fugatti-respira 6s ease-in-out infinite;
+}
+.fugatti-portada.en-pausa {
+  animation: none;
+}
+@keyframes fugatti-respira {
+  50% {
+    transform: scale(1.012);
+  }
+}
+.fugatti-portada img {
+  width: 100%;
+  height: 100%;
+
+  object-fit: contain;
+  display: block;
+}
+
+.fugatti-portada-hueco {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  font-size: clamp(3rem, 40%, 6rem);
+  font-weight: 700;
+  color: var(--crema-2, rgba(247, 234, 210, 0.72));
+  border: 1.5px dashed rgba(247, 234, 210, 0.28);
+  border-radius: 18px;
+}
+.fugatti-info {
+  margin-top: 12px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.fugatti-info-texto {
+  min-width: 0;
+}
+.fugatti-titulo {
+  font-family: var(--sistema);
+  font-size: 1.625rem;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  color: #ffffff;
+}
+.fugatti-artista {
+  font-size: 1.0625rem;
+  color: rgba(255, 255, 255, 0.85);
+  font-weight: 500;
+  margin-top: 2px;
+  text-wrap: balance;
+}
+.fugatti-album {
+  font-size: 0.875rem;
+  color: rgba(255, 255, 255, 0.75);
+  margin-top: 1px;
+}
+.fugatti-oyentes {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--relleno);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.78);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.fugatti-oyentes svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  opacity: 0.7;
+}
+.fugatti-progreso {
+  margin-top: 14px;
+}
+.fugatti-progreso-pista {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--relleno-2);
+  overflow: hidden;
+}
+.fugatti-progreso-barra {
+  height: 100%;
+  width: 0;
+  border-radius: 3px;
+  background: #ffffff;
+}
+.fugatti-progreso-barra.sonando {
+  transition: width 1s linear;
+}
+.fugatti-progreso-tiempos {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.62);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.fugatti-controles {
+  display: flex;
+  justify-content: center;
+  margin-top: 14px;
+}
+.fugatti-cta {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 1px solid #ffffff;
+  background: #ffffff;
+  color: #101010;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition:
+    transform 0.2s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+.fugatti-cta:hover {
+  transform: scale(1.04);
+  background: var(--crema);
+  border-color: var(--crema);
+}
+.fugatti-cta:active {
+  transform: scale(0.94);
+}
+.fugatti-cta svg {
+  width: 30px;
+  height: 30px;
+}
+.fugatti-cta-girando {
+  animation: fugatti-gira 1.1s linear infinite;
+}
+@keyframes fugatti-gira {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.fugatti-aviso {
+  min-height: 1.1em;
+  margin-top: 8px;
+  text-align: center;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.62);
+}
+.fugatti-botones-detalle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 16px;
+}
+.fugatti-boton-detalle-ancho {
+  grid-column: 1 / -1;
+}
+.fugatti-boton-detalle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 8px;
+  border: 1px solid var(--boton-borde);
+  border-radius: 14px;
+  background: var(--boton);
+  color: #ffffff;
+  font-family: var(--display);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition:
+    transform 0.15s ease,
+    border-color 0.2s ease;
+}
+.fugatti-boton-detalle:hover {
+  border-color: var(--boton-borde-fuerte);
+}
+.fugatti-boton-detalle:active {
+  transform: scale(0.98);
+}
+.fugatti-boton-detalle svg {
+  width: 18px;
+  height: 18px;
+}
+
+.fugatti-boton-detalle .icono-sem-letra {
+  color: var(--icono-sem-letra);
+}
+.fugatti-boton-detalle .icono-sem-cartel {
+  color: var(--icono-sem-cartel);
+}
+.fugatti-boton-detalle .icono-sem-sobre {
+  color: var(--icono-sem-sobre);
+}
+.fugatti-enlaces {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+.fugatti .fugatti-enlace {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #ffffff;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #101010;
+  font-family: var(--display);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+.fugatti .fugatti-enlace:hover {
+  background: var(--crema);
+  border-color: var(--crema);
+}
+.fugatti .fugatti-enlace:focus-visible {
+  outline-color: var(--foco);
+}
+.fugatti-enlace svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.fugatti .fugatti-enlace-inactivo {
+  cursor: default;
+  opacity: 0.9;
+  font-size: 0.8125rem;
+}
+.fugatti .fugatti-enlace-inactivo:hover {
+  background: #ffffff;
+  border-color: #ffffff;
+}
+
+.fugatti-sobre-sin-evento {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1rem;
+  letter-spacing: 0.03em;
+  color: var(--crema);
+}
+
+.fugatti-pie {
+  position: relative;
+  z-index: 1;
+  margin-top: auto;
+  padding-top: 18px;
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--crema-3);
+  letter-spacing: 0.02em;
+}
+.fugatti-pie .diamante {
+  color: var(--crema-2);
+  margin: 0 6px;
+  font-size: 0.625rem;
+  vertical-align: 10%;
+}
+.fugatti-hoja {
+  border: 1px solid var(--hoja-borde);
+  padding: 0;
+  margin: auto;
+  width: min(560px, calc(100% - 24px));
+  max-height: min(84dvh, 700px);
+  height: auto;
+  border-radius: 28px;
+  color: #ffffff;
+  background: var(--hoja-fondo);
+  -webkit-backdrop-filter: blur(50px) saturate(180%);
+  backdrop-filter: blur(50px) saturate(180%);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.fugatti-hoja[open] {
+  display: flex;
+  flex-direction: column;
+  animation: fugatti-abrir 0.3s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+@keyframes fugatti-abrir {
+  from {
+    transform: scale(0.96);
+    opacity: 0;
+  }
+}
+.fugatti-hoja::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.fugatti-hoja-cabecera {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 18px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  flex: none;
+}
+.fugatti-hoja-portada {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+
+  object-fit: contain;
+  flex: none;
+}
+
+.fugatti-hoja-portada-hueco {
+  background: rgba(255, 255, 255, 0.08);
+}
+.fugatti-hoja-texto {
+  min-width: 0;
+}
+.fugatti-hoja-titulo {
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.fugatti-hoja-artista {
+  font-size: 0.875rem;
+  color: rgba(255, 255, 255, 0.65);
+}
+.fugatti-hoja-cerrar {
+  margin-left: auto;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.fugatti-hoja-cerrar svg {
+  width: 15px;
+  height: 15px;
+}
+.fugatti-hoja :focus-visible {
+  outline-color: #ffffff;
+}
+.fugatti-hoja-cuerpo {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+  padding: 20px 20px 28px;
+}
+.fugatti-hoja-pie {
+  flex: none;
+  display: grid;
+  gap: 8px;
+  padding: 14px 18px max(20px, env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+body:has(.fugatti-hoja[open]) {
+  overflow: hidden;
+}
+
+.fugatti-accion {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 10px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+  width: 100%;
+}
+.fugatti-accion:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+.fugatti-accion svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.fugatti .fugatti-accion-primaria {
+  border-color: #ffffff;
+  background: #ffffff;
+  color: #101010;
+}
+.fugatti .fugatti-accion-primaria:hover {
+  border-color: #ffffff;
+  background: var(--crema);
+}
+.fugatti-accion-destacada {
+  border-color: var(--boton-borde);
+  background: var(--boton);
+  color: #ffffff;
+}
+.fugatti-accion-destacada:hover {
+  border-color: var(--boton-borde-fuerte);
+  background: #262624;
+}
+.fugatti-nota {
+  margin-top: 18px;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.5);
+  text-align: center;
+}
+.fugatti-sobre-parrafo {
+  font-size: 1rem;
+  line-height: 1.65;
+  color: rgba(255, 255, 255, 0.88);
+}
+.fugatti-sobre-parrafo + .fugatti-sobre-parrafo {
+  margin-top: 14px;
+}
+
+.fugatti-sobre-creditos {
+  margin: 22px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.5);
+  text-align: center;
+}
+.fugatti-sobre-fecha {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 22px;
+  padding: 18px 0 20px;
+  border-block: 1px solid rgba(255, 255, 255, 0.14);
+}
+.fugatti-sobre-dia {
+  font-family: var(--sistema);
+  font-size: 1.875rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  color: #ffffff;
+}
+.fugatti-sobre-sede {
+  margin-top: 6px;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.88);
+}
+.fugatti-sobre-ciudad {
+  font-size: 0.9375rem;
+  color: rgba(255, 255, 255, 0.58);
+}
+.fugatti-sobre-lista {
+  margin-top: 2px;
+}
+.fugatti-sobre-fila {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+.fugatti-sobre-fila:last-child {
+  border-bottom: 0;
+  padding-bottom: 4px;
+}
+.fugatti-sobre-fila dt {
+  flex: none;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.5);
+}
+.fugatti-sobre-fila dd {
+  font-size: 0.9375rem;
+  color: rgba(255, 255, 255, 0.9);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.fugatti-sobre-fila a {
+  color: #ffffff;
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.fugatti-sobre-fila a:hover {
+  text-decoration: underline;
+}
+.fugatti-sobre-icono {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  opacity: 0.85;
+}
+.fugatti-letra {
+  font-family: var(--sistema);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: -0.015em;
+  color: rgba(255, 255, 255, 0.94);
+  padding: 4px 4px 24px;
+}
+.fugatti-letra p + p {
+  margin-top: 0;
+}
+.fugatti-letra-vacia {
+  font-family: var(--sistema);
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.5;
+  font-style: normal;
+  color: rgba(255, 255, 255, 0.75);
+  padding: 8px 4px 24px;
+}
+
+.fugatti-cartel-imagen {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 18px;
+}
+.fugatti-cartel-imagen img {
+  width: 100%;
+  max-width: 480px;
+  height: auto;
+  border-radius: 18px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+
+  object-fit: contain;
+}
+
+.fugatti-cartel-hueco {
+  width: 100%;
+  max-width: 480px;
+  aspect-ratio: 880 / 1218;
+  display: grid;
+  place-content: center;
+  gap: 10px;
+  justify-items: center;
+  padding: 18px;
+  border: 1.5px dashed rgba(247, 234, 210, 0.35);
+  border-radius: 18px;
+  color: var(--crema-2, rgba(247, 234, 210, 0.72));
+  font-size: 0.8125rem;
+  text-align: center;
+}
+.fugatti-cartel-hueco svg {
+  opacity: 0.6;
+}
+.fugatti-tarjeta-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0 0 14px;
+  padding: 4px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.25);
+}
+.fugatti-tarjeta-tabs button {
+  min-height: 38px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.62);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+.fugatti-tarjeta-tabs button:hover {
+  color: rgba(255, 255, 255, 0.9);
+}
+.fugatti-tarjeta-tabs .fugatti-tab-activa {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+.fugatti-tarjeta-barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.fugatti-tarjeta-contador {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.9);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+.fugatti-tarjeta-limpiar {
+  border: 0;
+  background: none;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.55);
+  cursor: pointer;
+}
+.fugatti-tarjeta-limpiar:hover {
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.08);
+}
+.fugatti-versos {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 0 14px;
+}
+.fugatti-verso {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.6);
+  padding: 11px 12px;
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.5;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+.fugatti-verso span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fugatti-verso::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  flex: none;
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  border-radius: 5px;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+.fugatti-verso[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.13);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.fugatti-verso[aria-pressed="true"]::before {
+  background: var(--boton)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")
+    center / 13px no-repeat;
+  border-color: var(--boton-borde-fuerte);
+}
+.fugatti-verso:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.fugatti-verso:not(:disabled):hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.88);
+}
+.fugatti-tarjeta-vista {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 300px;
+  padding: 8px 0 16px;
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 16px;
+}
+.fugatti-tarjeta-vista canvas {
+  display: block;
+  width: min(100%, 300px);
+  height: auto;
+  aspect-ratio: 4 / 5;
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+.fugatti-detalles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+.fugatti-detalle {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.fugatti-detalle small {
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.fugatti-detalle strong {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.fugatti-boletos-fase {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.fugatti-boletos-fase .fugatti-fase-punto {
+  flex: none;
+}
+
+.fugatti-compartir-mensaje {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.88);
+}
+.fugatti-social-acciones {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+.fugatti-social-estado {
+  min-height: 1.25em;
+  margin-top: 10px;
+  text-align: center;
+  font-size: 0.8125rem;
+  color: rgba(255, 255, 255, 0.7);
+}
+.fugatti-historia-vista {
+  display: flex;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.25);
+}
+.fugatti-historia-vista canvas {
+  width: min(100%, 300px);
+  height: auto;
+  border-radius: 16px;
+  display: block;
+}
+.fugatti-historia-acciones {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}

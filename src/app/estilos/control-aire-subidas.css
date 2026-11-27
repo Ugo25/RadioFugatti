@@ -1,0 +1,122 @@
+.panel-soltar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding: 18px 20px;
+  border: 1.5px dashed var(--p-borde-fuerte);
+  border-radius: 16px;
+  background: var(--p-superficie-2);
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+.panel-soltar-activo {
+  border-color: var(--p-acento);
+  background: var(--p-acento-suave);
+}
+.panel-soltar-icono {
+  width: 30px;
+  height: 30px;
+  color: var(--p-acento);
+  flex: none;
+}
+.panel-soltar-texto {
+  margin: 0;
+  font-weight: 700;
+  font-size: 0.9375rem;
+}
+.panel-soltar-detalle {
+  margin: 2px 0 0;
+  font-size: 0.75rem;
+  color: var(--p-texto-3);
+}
+.panel-soltar .panel-boton {
+  margin-left: auto;
+}
+.panel-album-propuesta {
+  margin: 0 0 14px;
+}
+.panel-album-propuesta-lista {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.panel-album-propuesta-lista li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.panel-subidas {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.panel-subida {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 0.8125rem;
+}
+.panel-subida + .panel-subida {
+  border-top: 1px solid var(--p-borde);
+}
+.panel-subida-nombre {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+.panel-subida-barra {
+  flex: none;
+  width: 160px;
+  height: 7px;
+  border-radius: 99px;
+  background: var(--p-relieve);
+  overflow: hidden;
+}
+.panel-subida-barra > span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--p-acento);
+  transition: width 0.2s ease;
+}
+.panel-subida-estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  color: var(--p-texto-2);
+}
+.panel-subida-estado svg {
+  width: 14px;
+  height: 14px;
+  color: var(--p-verde);
+}
+.panel-subida-error .panel-subida-estado {
+  color: var(--p-rojo);
+}
+@media (max-width: 560px) {
+  .panel-subida {
+    flex-wrap: wrap;
+  }
+  .panel-subida-barra {
+    width: 100%;
+    order: 3;
+  }
+}
