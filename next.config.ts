@@ -16,11 +16,11 @@ const CABECERAS_SEGURIDAD = [
 
 const CSP_PRODUCCION = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://i.scdn.co",
   "font-src 'self' data:",
-  "connect-src 'self'",
+  "connect-src 'self' https://cloudflareinsights.com",
   "media-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",

@@ -93,7 +93,8 @@ export async function POST(req: Request) {
     return Response.json(
       {
         conectado: false,
-        error: "Demasiados intentos: espera unos minutos y vuelve a probar",
+        error:
+          "Demasiados intentos seguidos con la clave equivocada: espera unos 5 minutos y vuelve a probar (no es un bloqueo permanente).",
       },
       { status: 429, headers: { ...NO_STORE, "Retry-After": "120" } },
     );
