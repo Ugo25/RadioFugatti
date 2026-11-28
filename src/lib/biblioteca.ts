@@ -7,10 +7,21 @@ import { credencialesSpotify } from "./integraciones";
 import { obtenerToken } from "./programacion";
 import type { PistaSenal } from "./programacion";
 import { esAudioValido } from "./subidas";
+import { convertirAMp3 } from "./convertir-audio";
 import { consultaTodas, ejecutar, conexion, consultaUnica } from "./db";
 
 export const DIR_BIBLIOTECA = path.join(process.cwd(), "media", "biblioteca");
 const DIR_PORTADAS = path.join(DIR_BIBLIOTECA, "portadas");
+const DIR_TMP_CONVERSION = path.join(process.cwd(), "media", "tmp");
+
+function moverArchivo(origen: string, destino: string): void {
+  try {
+    fs.renameSync(origen, destino);
+  } catch {
+    fs.copyFileSync(origen, destino);
+    fs.rmSync(origen, { force: true });
+  }
+}
 
 export const TAMANO_MAXIMO = 60 * 1024 * 1024;
 
@@ -330,12 +341,15 @@ export async function agregarArchivo(
       throw new Error("el archivo pasa de 60 MB");
     }
 
-    const huella = crypto.createHash("sha256").update(datos).digest("hex");
-
     const id = `b-${Date.now().toString(36)}-${crypto.randomBytes(3).toString("hex")}`;
-    const archivo = `${id}${ext}`;
-    const ruta = path.join(DIR_BIBLIOTECA, archivo);
-    fs.writeFileSync(ruta, datos);
+
+    // El archivo subido se trabaja en media/tmp: se leen sus etiquetas y su
+    // portada, y se convierte a MP3 CBR sin portada incrustada. En la
+    // biblioteca solo entra el resultado (o el original si ffmpeg falla).
+    fs.mkdirSync(DIR_TMP_CONVERSION, { recursive: true });
+    const tmpEntrada = path.join(DIR_TMP_CONVERSION, `${id}-entrada${ext}`);
+    const tmpSalida = path.join(DIR_TMP_CONVERSION, `${id}-salida.mp3`);
+    fs.writeFileSync(tmpEntrada, datos);
 
     let titulo = path
       .basename(nombreOriginal, path.extname(nombreOriginal))
@@ -348,7 +362,7 @@ export async function agregarArchivo(
     let portada: string | undefined;
 
     try {
-      const meta = await parseFile(ruta, { duration: true });
+      const meta = await parseFile(tmpEntrada, { duration: true });
       titulo = meta.common.title?.trim() || titulo;
       artista =
         meta.common.artist?.trim() || meta.common.albumartist?.trim() || "";
@@ -365,6 +379,42 @@ export async function agregarArchivo(
         portada = `/api/biblioteca/portada/${nombreFoto}`;
       }
     } catch {}
+
+    let archivo: string;
+    let ruta: string;
+    let datosFinales: Buffer;
+    try {
+      const convertido = await convertirAMp3(tmpEntrada, tmpSalida);
+      if (convertido) {
+        archivo = `${id}.mp3`;
+        ruta = path.join(DIR_BIBLIOTECA, archivo);
+        moverArchivo(tmpSalida, ruta);
+        datosFinales = fs.readFileSync(ruta);
+        try {
+          const meta = await parseFile(ruta, { duration: true });
+          const real = Math.round(meta.format.duration ?? 0);
+          if (real > 0) duracionSeg = real;
+        } catch {}
+      } else {
+        console.warn(
+          `[biblioteca] no se pudo convertir «${nombreOriginal}»: se guarda el original`,
+        );
+        archivo = `${id}${ext}`;
+        ruta = path.join(DIR_BIBLIOTECA, archivo);
+        moverArchivo(tmpEntrada, ruta);
+        datosFinales = datos;
+      }
+    } finally {
+      fs.rmSync(tmpEntrada, { force: true });
+      fs.rmSync(tmpSalida, { force: true });
+    }
+
+    // La huella es la del archivo que queda guardado: los respaldos la
+    // comprueban contra el contenido real del archivo.
+    const huella = crypto
+      .createHash("sha256")
+      .update(datosFinales)
+      .digest("hex");
 
     const previa = leerBiblioteca();
     const duplicada = buscarDuplicado(
@@ -395,7 +445,7 @@ export async function agregarArchivo(
       album: album || undefined,
       portada,
       duracionSeg,
-      tamanoBytes: datos.length,
+      tamanoBytes: datosFinales.length,
       subidoISO: new Date().toISOString(),
       activa: true,
       huella,
