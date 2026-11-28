@@ -21,11 +21,12 @@ export async function generateMetadata(): Promise<Metadata> {
   const f = leerFestival();
   const base = await urlBase();
   const logo = logoActual(f);
+  const nombreMarca = f.nombre.replace(/^(?:radio|raddio)\s+/i, "").trim() || "Fugatti";
 
   const imagen = logo.startsWith("http") ? logo : `${base}${logo}`;
-  const titulo = `Radio ${f.nombre} · ${f.subtitulo}`;
+  const titulo = `Radio ${nombreMarca} · ${f.subtitulo}`;
   const descripcion =
-    `La radio del Festival ${f.nombre}: música y arte en una sola señal. ` +
+    `La radio del Festival ${nombreMarca}: música y arte en una sola señal. ` +
     `${f.fechas} · ${f.lugar}, ${f.ciudad}.` +
     (eventoActivo(f)
       ? ` Boletos ${f.fase} disponibles.`
@@ -35,12 +36,12 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(base),
     title: titulo,
     description: descripcion,
-    applicationName: f.nombre,
+    applicationName: nombreMarca,
 
     openGraph: {
       title: titulo,
       description: `${f.subtitulo}. ${f.fechas} · ${f.lugar}, ${f.ciudad}.`,
-      siteName: f.nombre,
+      siteName: nombreMarca,
       type: "website",
 
       ...(logo ? { images: [imagen] } : {}),
