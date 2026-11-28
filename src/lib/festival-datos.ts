@@ -176,6 +176,10 @@ export function logoActual(datos: FestivalDatos = leerFestival()): string {
 export function leerFestival(): FestivalDatos {
   const config = leerConfig();
   const guardado = sanearFestival(config.festival);
+  const normalizarNombre = (nombre: unknown): string => {
+    if (typeof nombre !== "string") return FESTIVAL_DEFECTO.nombre;
+    return nombre.replace(/^(?:radio|raddio)\s+/i, "").trim() || FESTIVAL_DEFECTO.nombre;
+  };
 
   if (!guardado.modoEvento && guardado.fechaISO) {
     const fin = finDelDiaDelEvento(
@@ -189,10 +193,16 @@ export function leerFestival(): FestivalDatos {
           festival: { ...guardado, modoEvento: "sin-evento" },
         });
       } catch {}
-      return { ...FESTIVAL_DEFECTO, ...guardado, modoEvento: "sin-evento" };
+      return {
+        ...FESTIVAL_DEFECTO,
+        ...guardado,
+        nombre: normalizarNombre(guardado.nombre ?? FESTIVAL_DEFECTO.nombre),
+        modoEvento: "sin-evento",
+      };
     }
   }
-  return { ...FESTIVAL_DEFECTO, ...guardado };
+  const datos = { ...FESTIVAL_DEFECTO, ...guardado };
+  return { ...datos, nombre: normalizarNombre(datos.nombre) };
 }
 
 export function eventoActivo(datos: FestivalDatos = leerFestival()): boolean {
