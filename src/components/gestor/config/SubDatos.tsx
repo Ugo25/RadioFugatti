@@ -466,6 +466,15 @@ export function SubDatos({
               nada. Al restaurar todo: primero las canciones, después la copia
               de datos — así letras, álbumes y datos se re-emparejan solos.
             </p>
+            {infoCanciones?.detrasDeProxy ? (
+              <p className="panel-config-nota">
+                Subidas de hasta {infoCanciones.subidaMaxMB ?? 95} MB por
+                archivo: el túnel de Cloudflare corta las subidas grandes y por
+                eso las partes de la copia salen de ese tamaño. Si tu zip de
+                canciones viene de fuera de la radio y pesa más, hay que
+                partirlo antes de restaurarlo.
+              </p>
+            ) : null}
             <input
               ref={entradaCanciones}
               type="file"

@@ -4,10 +4,11 @@ import { exigirPermiso, quienEntra } from "@/lib/gestor-auth";
 import { registrarEvento } from "@/lib/auditoria";
 import {
   construirFlujoParte,
+  detrasDeCloudflare,
   faltaEspacio,
   importarRespaldoCanciones,
   infoRespaldoCanciones,
-  respaldoMaxBytes,
+  subidaMaxBytes,
   DIR_TMP,
 } from "@/lib/respaldo-canciones";
 import { invalidarSenalMemo } from "@/lib/senal-extendida";
@@ -96,10 +97,14 @@ export async function POST(req: Request) {
   if (denegado) return denegado;
 
   const anuncio = Number(req.headers.get("content-length") ?? "0");
-  if (anuncio > respaldoMaxBytes()) {
+  const topeSubida = subidaMaxBytes();
+  if (anuncio > topeSubida) {
+    const consejo = detrasDeCloudflare()
+      ? " La radio está detrás de Cloudflare y ese túnel corta las subidas de más de ~100 MB: sube las partes que genera la app (botón «Descargar parte»)."
+      : " Prueba con partes más pequeñas.";
     return Response.json(
       {
-        error: `El archivo es demasiado grande: el tope es de ${Math.round(respaldoMaxBytes() / 1024 / 1024)} MB. Prueba con partes más pequeñas.`,
+        error: `El archivo es demasiado grande: el tope de subida es de ${Math.round(topeSubida / 1024 / 1024)} MB.${consejo}`,
       },
       { status: 413, headers: NO_STORE },
     );
@@ -131,28 +136,53 @@ export async function POST(req: Request) {
     }
     escritor = fs.createWriteStream(rutaZip);
     let escritos = 0;
+    let falloEscritor: Error | null = null;
+    // Un disco lleno no debe tumbar el proceso ni dejar la espera de "drain" colgada.
+    escritor.on("error", (errorEscritura: Error) => {
+      falloEscritor = errorEscritura;
+    });
     const lector = req.body.getReader();
     for (;;) {
       const { done, value } = await lector.read();
+      const errorPendiente = falloEscritor as Error | null;
+      if (errorPendiente) {
+        throw new Error(
+          `el disco no pudo guardar la subida: ${errorPendiente.message}`,
+        );
+      }
       if (done) break;
       if (value?.length) {
         escritos += value.length;
-        if (escritos > respaldoMaxBytes()) {
+        if (escritos > topeSubida) {
+          const consejo = detrasDeCloudflare()
+            ? " La radio está detrás de Cloudflare y ese túnel corta las subidas de más de ~100 MB: sube las partes que genera la app."
+            : " Prueba con partes más pequeñas.";
           await lector.cancel().catch(() => undefined);
           await new Promise<void>((r) => escritor!.end(r));
           escritor = null;
           fs.rmSync(rutaZip, { force: true });
           return Response.json(
             {
-              error: `El archivo es demasiado grande: el tope es de ${Math.round(respaldoMaxBytes() / 1024 / 1024)} MB y la subida se cortó. Prueba con partes más pequeñas.`,
+              error: `El archivo es demasiado grande: el tope de subida es de ${Math.round(topeSubida / 1024 / 1024)} MB y la subida se cortó.${consejo}`,
             },
             { status: 413, headers: NO_STORE },
           );
         }
         if (!escritor.write(Buffer.from(value))) {
-          await new Promise<void>((r) => escritor!.once("drain", r));
+          await new Promise<void>((resolver, rechazar) => {
+            escritor!.once("drain", resolver);
+            escritor!.once("error", (errorEscritura: Error) =>
+              rechazar(errorEscritura),
+            );
+          });
         }
       }
+    }
+    const errorFinal = falloEscritor as Error | null;
+    if (errorFinal) {
+      throw new Error(
+        `el disco no pudo guardar la subida: ${errorFinal.message}`,
+      );
     }
     await new Promise<void>((r) => escritor!.end(r));
     escritor = null;

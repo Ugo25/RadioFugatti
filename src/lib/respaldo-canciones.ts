@@ -23,49 +23,21 @@ import {
 } from "./biblioteca";
 import { reclamarLetrasPendientes } from "./letras-pendientes";
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 export const DIR_TMP = path.join(process.cwd(), "media", "tmp");
 const FORMATO_CANCIONES = 1;
 const TROZO_LECTURA = 512 * 1024;
 const COLA_MAXIMA = 4 * 1024 * 1024;
 const MAX_ENTRADAS = 10_000;
 
-
 export function parteBytes(): number {
   const mb = Number(process.env.RESPALDO_CANCIONES_PARTE_MB);
-  if (!Number.isFinite(mb) || mb < 60) return 500 * 1024 * 1024;
+  if (!Number.isFinite(mb) || mb < 60) {
+    // Detrás de Cloudflare las partes tienen que poder volver a subirse por
+    // HTTP: se quedan debajo del tope de subida del túnel (~100 MB).
+    return detrasDeCloudflare() ? TOPE_SUBIDA_CLOUDFLARE : 500 * 1024 * 1024;
+  }
   return Math.min(mb, 512 * 1024) * 1024 * 1024;
 }
-
 
 export function respaldoMaxBytes(): number {
   const mb = Number(process.env.RESPALDO_MAX_MB);
@@ -73,18 +45,33 @@ export function respaldoMaxBytes(): number {
   return Math.min(mb, 1024 * 1024) * 1024 * 1024;
 }
 
+// Cloudflare corta cualquier subida (POST) de más de ~100 MB en los planes
+// Free/Pro: si la radio corre detrás del túnel, el tope de subida queda debajo.
+const TOPE_SUBIDA_CLOUDFLARE = 95 * 1024 * 1024;
 
+export function detrasDeCloudflare(): boolean {
+  const proxy = process.env.TRUSTED_PROXY?.trim().toLowerCase();
+  return proxy === "1" || proxy === "cloudflare";
+}
+
+export function subidaMaxBytes(): number {
+  if (detrasDeCloudflare()) {
+    return Math.min(respaldoMaxBytes(), TOPE_SUBIDA_CLOUDFLARE);
+  }
+  return respaldoMaxBytes();
+}
 
 export type InfoRespaldoCanciones = {
   canciones: number;
   tamanoBytes: number;
   partes: number;
   tamanoParteMB: number;
+  subidaMaxMB: number;
+  detrasDeProxy: boolean;
   detalle: { parte: number; canciones: number; tamanoBytes: number }[];
 };
 
 type Parte = { canciones: CancionBiblioteca[]; tamanoBytes: number };
-
 
 function partirBiblioteca(): Parte[] {
   const enDisco = archivosAudioEnDisco();
@@ -116,6 +103,8 @@ export function infoRespaldoCanciones(): InfoRespaldoCanciones {
     tamanoBytes,
     partes: Math.max(partes.length, 1),
     tamanoParteMB: Math.round(parteBytes() / (1024 * 1024)),
+    subidaMaxMB: Math.round(subidaMaxBytes() / (1024 * 1024)),
+    detrasDeProxy: detrasDeCloudflare(),
     detalle: partes.map((p, i) => ({
       parte: i + 1,
       canciones: p.canciones.length,
@@ -123,11 +112,6 @@ export function infoRespaldoCanciones(): InfoRespaldoCanciones {
     })),
   };
 }
-
-
-
-
-
 
 class ColaZip {
   private items: Uint8Array[] = [];
@@ -174,7 +158,6 @@ class ColaZip {
   }
 }
 
-
 function huellaDeRuta(ruta: string): Promise<string> {
   return new Promise((resolver, rechazar) => {
     const hash = crypto.createHash("sha256");
@@ -185,9 +168,9 @@ function huellaDeRuta(ruta: string): Promise<string> {
   });
 }
 
-
-
-async function asegurarHuellas(canciones: CancionBiblioteca[]): Promise<Map<string, string>> {
+async function asegurarHuellas(
+  canciones: CancionBiblioteca[],
+): Promise<Map<string, string>> {
   const huellas = new Map<string, string>();
   const faltantes: { archivo: string; huella: string }[] = [];
   for (const cancion of canciones) {
@@ -196,7 +179,9 @@ async function asegurarHuellas(canciones: CancionBiblioteca[]): Promise<Map<stri
       continue;
     }
     try {
-      const huella = await huellaDeRuta(path.join(DIR_BIBLIOTECA, cancion.archivo));
+      const huella = await huellaDeRuta(
+        path.join(DIR_BIBLIOTECA, cancion.archivo),
+      );
       huellas.set(cancion.archivo, huella);
       faltantes.push({ archivo: cancion.archivo, huella });
     } catch {
@@ -243,8 +228,6 @@ export type FlujoParte = {
   tamanoBytes: number;
 };
 
-
-
 export async function construirFlujoParte(parte: number): Promise<FlujoParte> {
   const partes = partirBiblioteca();
   if (parte < 1 || parte > Math.max(partes.length, 1)) {
@@ -268,9 +251,6 @@ export async function construirFlujoParte(parte: number): Promise<FlujoParte> {
     if (trozo) cola.push(trozo);
     if (final) cola.cerrar();
   });
-
-
-
 
   void (async () => {
     try {
@@ -316,19 +296,17 @@ export async function construirFlujoParte(parte: number): Promise<FlujoParte> {
         ].join("\n"),
       );
 
-
-
-
       const usados = new Set<string>();
       for (const cancion of canciones) {
         if (cancelado) break;
         const ext = path.extname(cancion.archivo).toLowerCase() || ".mp3";
-        const legibleBase = `${cancion.artista || "Sin artista"} - ${cancion.titulo || cancion.id}`
-          .replace(/[\u0000-\u001f]/g, "")
-          .replace(/[/\\:*?"<>|]/g, "-")
-          .replace(/\s+/g, " ")
-          .trim()
-          .slice(0, 120);
+        const legibleBase =
+          `${cancion.artista || "Sin artista"} - ${cancion.titulo || cancion.id}`
+            .replace(/[\u0000-\u001f]/g, "")
+            .replace(/[/\\:*?"<>|]/g, "-")
+            .replace(/\s+/g, " ")
+            .trim()
+            .slice(0, 120);
         let legible = `${legibleBase}${ext}`;
         for (let n = 2; usados.has(legible); n++) {
           legible = `${legibleBase} (${n})${ext}`;
@@ -337,7 +315,9 @@ export async function construirFlujoParte(parte: number): Promise<FlujoParte> {
         const entrada = new ZipPassThrough(`canciones/${legible}`);
         zip.add(entrada);
         const ruta = path.join(DIR_BIBLIOTECA, cancion.archivo);
-        const flujo = fs.createReadStream(ruta, { highWaterMark: TROZO_LECTURA });
+        const flujo = fs.createReadStream(ruta, {
+          highWaterMark: TROZO_LECTURA,
+        });
         await new Promise<void>((resolver, rechazar) => {
           flujo.on("error", rechazar);
           flujo.on("end", resolver);
@@ -396,8 +376,6 @@ export async function construirFlujoParte(parte: number): Promise<FlujoParte> {
   };
 }
 
-
-
 export type InformeImportacionCanciones = {
   importadas: number;
   yaExistentes: number;
@@ -416,28 +394,13 @@ type EntradaExtraida = {
   huella: string;
 };
 
-
-
-
 function nombreDeEntrada(nombre: string): string | null {
-
-
-
   for (const prefijo of ["canciones", "audio"]) {
     const base = nombrePlanoSeguro(nombre, prefijo);
     if (base && esArchivoAudio(base)) return base;
   }
   return null;
 }
-
-
-
-
-
-
-
-
-
 
 export async function importarRespaldoCanciones(
   rutaZip: string,
@@ -498,16 +461,14 @@ export async function importarRespaldoCanciones(
         }
         const base = nombreDeEntrada(archivo.name);
         const esManifiesto = archivo.name === "canciones.json";
-        const compresionRara = archivo.compression !== 0 && archivo.compression !== 8;
+        const compresionRara =
+          archivo.compression !== 0 && archivo.compression !== 8;
         if ((!base && !esManifiesto) || compresionRara) {
-
-
           informe.ignoradas++;
           archivo.ondata = () => undefined;
           archivo.terminate?.();
           return;
         }
-
 
         if (esManifiesto) {
           const trozos: Uint8Array[] = [];
@@ -518,7 +479,9 @@ export async function importarRespaldoCanciones(
             }
             trozos.push(trozo);
             if (final) {
-              const juntos = new Uint8Array(trozos.reduce((s, t) => s + t.length, 0));
+              const juntos = new Uint8Array(
+                trozos.reduce((s, t) => s + t.length, 0),
+              );
               let offset = 0;
               for (const t of trozos) {
                 juntos.set(t, offset);
@@ -531,20 +494,21 @@ export async function importarRespaldoCanciones(
           return;
         }
 
-
-
         const ruta = path.join(carpeta, `${secuencia++}-${base}`);
         const escritor = fs.createWriteStream(ruta);
+        // Sin esto, un disco lleno durante el desempaquetado tumba el proceso.
+        escritor.on("error", (errorEscritura: Error) =>
+          fallar(
+            new Error(
+              `el disco no pudo guardar la canción: ${errorEscritura.message}`,
+            ),
+          ),
+        );
         const hash = crypto.createHash("sha256");
         let escritos = 0;
         let rechazada: string | null = null;
         let cerrado = false;
         pendientes++;
-
-
-
-
-
 
         const cola: Buffer[] = [];
         let terminadaEntrada = false;
@@ -603,7 +567,12 @@ export async function importarRespaldoCanciones(
               return;
             }
             if (rechazada === null && trozo.length) {
-              if (escritos + cola.reduce((s, t) => s + t.length, 0) + trozo.length > TAMANO_MAXIMO) {
+              if (
+                escritos +
+                  cola.reduce((s, t) => s + t.length, 0) +
+                  trozo.length >
+                TAMANO_MAXIMO
+              ) {
                 rechazada = "pasa de 60 MB (el tope por canción)";
               } else {
                 cola.push(Buffer.from(trozo));
@@ -636,7 +605,6 @@ export async function importarRespaldoCanciones(
       });
     });
 
-
     let manifiesto: ManifiestoCanciones | null = null;
     if (manifiestoBytes) {
       try {
@@ -655,12 +623,11 @@ export async function importarRespaldoCanciones(
       (manifiesto?.canciones ?? []).map((c) => [c.archivo, c]),
     );
 
-
     const porHuella = new Map(
-      (manifiesto?.canciones ?? []).filter((c) => c.huella).map((c) => [c.huella, c]),
+      (manifiesto?.canciones ?? [])
+        .filter((c) => c.huella)
+        .map((c) => [c.huella, c]),
     );
-
-
 
     const verificadas: EntradaExtraida[] = [];
     for (const entrada of extraidas) {
@@ -673,7 +640,8 @@ export async function importarRespaldoCanciones(
       if (esperada.huella && esperada.huella !== entrada.huella) {
         informe.rechazadas.push({
           archivo: entrada.base,
-          motivo: "el archivo viene dañado o alterado (no coincide con la lista de la copia)",
+          motivo:
+            "el archivo viene dañado o alterado (no coincide con la lista de la copia)",
         });
         continue;
       }
@@ -686,8 +654,6 @@ export async function importarRespaldoCanciones(
       }
       verificadas.push(entrada);
     }
-
-
 
     const existentes = new Set<string>();
     for (const cancion of leerBiblioteca()) {
@@ -702,8 +668,6 @@ export async function importarRespaldoCanciones(
       }
       nuevas.push(entrada);
     }
-
-
 
     for (const entrada of nuevas) {
       const datos =
@@ -738,17 +702,24 @@ export async function importarRespaldoCanciones(
     partes.push(`${informe.importadas} canciones restauradas`);
     if (informe.letrasVinculadas)
       partes.push(`${informe.letrasVinculadas} letras vinculadas`);
-    if (informe.yaExistentes) partes.push(`${informe.yaExistentes} ya estaban (se saltaron)`);
-    if (informe.rechazadas.length) partes.push(`${informe.rechazadas.length} rechazadas`);
-    if (informe.fallidas.length) partes.push(`${informe.fallidas.length} fallidas`);
-    if (informe.ignoradas) partes.push(`${informe.ignoradas} archivos ignorados (no eran canciones)`);
+    if (informe.yaExistentes)
+      partes.push(`${informe.yaExistentes} ya estaban (se saltaron)`);
+    if (informe.rechazadas.length)
+      partes.push(`${informe.rechazadas.length} rechazadas`);
+    if (informe.fallidas.length)
+      partes.push(`${informe.fallidas.length} fallidas`);
+    if (informe.ignoradas)
+      partes.push(
+        `${informe.ignoradas} archivos ignorados (no eran canciones)`,
+      );
     if (informe.sinManifiesto) {
-      partes.push("sin lista de la copia: no se pudo comprobar que los archivos estén completos");
+      partes.push(
+        "sin lista de la copia: no se pudo comprobar que los archivos estén completos",
+      );
     }
     informe.aviso = `Restauración de canciones terminada: ${partes.join(", ")}.`;
     return informe;
   } finally {
-
     try {
       fs.rmSync(carpeta, { recursive: true, force: true });
     } catch {
@@ -756,9 +727,6 @@ export async function importarRespaldoCanciones(
     }
   }
 }
-
-
-
 
 export function espacioLibreBytes(): number {
   try {
@@ -769,8 +737,6 @@ export function espacioLibreBytes(): number {
     return 0;
   }
 }
-
-
 
 export function faltaEspacio(bytesEntrada: number): number {
   const libre = espacioLibreBytes();

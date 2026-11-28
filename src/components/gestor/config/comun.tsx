@@ -70,6 +70,8 @@ export type InfoCanciones = {
   tamanoBytes: number;
   partes: number;
   tamanoParteMB: number;
+  subidaMaxMB?: number;
+  detrasDeProxy?: boolean;
 };
 
 export function copiasNombreBonito(nombre: string): string {

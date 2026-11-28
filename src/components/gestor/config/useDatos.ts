@@ -218,6 +218,12 @@ export function useRespaldoCanciones(sub: string) {
     if (sub !== "datos") setAvisoCanciones(null);
   }, [sub]);
 
+  // La info trae los topes (partes y subida): se necesita en cuanto entras
+  // a la pestaña para poder avisar antes de una subida que se va a cortar.
+  useEffect(() => {
+    if (sub === "datos") void cargarInfoCanciones();
+  }, [sub]);
+
   const cargarInfoCanciones = async () => {
     setCargandoInfo(true);
     setAvisoCanciones(null);
@@ -242,6 +248,21 @@ export function useRespaldoCanciones(sub: string) {
   };
 
   const importarCanciones = (archivo: File) => {
+    // Detrás de Cloudflare el túnel corta las subidas grandes a medio camino:
+    // mejor avisar antes de empezar que dejar la barra congelada sin explicación.
+    if (
+      infoCanciones?.detrasDeProxy &&
+      infoCanciones.subidaMaxMB &&
+      archivo.size > infoCanciones.subidaMaxMB * 1024 * 1024
+    ) {
+      setSubiendoCanciones(false);
+      setInformeCanciones(null);
+      setAvisoCanciones({
+        tipo: "error",
+        texto: `Ese archivo pesa ${Math.round(archivo.size / 1024 / 1024)} MB y detrás de Cloudflare solo se pueden subir ${infoCanciones.subidaMaxMB} MB por archivo: el túnel corta la subida a medio camino y se queda atorada. Descarga la copia con los botones «Descargar parte» y sube esas partes tal cual salieron.`,
+      });
+      return;
+    }
     setSubiendoCanciones(true);
     setProgresoCanciones(0);
     setInformeCanciones(null);
@@ -269,10 +290,18 @@ export function useRespaldoCanciones(sub: string) {
         data = JSON.parse(xhr.responseText) as typeof data;
       } catch {}
       if (xhr.status !== 200 || !data.ok || !data.informe) {
-        setAvisoCanciones({
-          tipo: "error",
-          texto: data.error ?? "No se pudo restaurar la copia de canciones.",
-        });
+        let texto = data.error ?? "No se pudo restaurar la copia de canciones.";
+        if (!data.error && xhr.status === 413) {
+          texto = `El archivo pasa del tope de subida (${infoCanciones?.subidaMaxMB ?? 95} MB detrás de Cloudflare): usa las partes que genera la app («Descargar parte»).`;
+        } else if (
+          xhr.status === 524 ||
+          xhr.status === 522 ||
+          xhr.status === 504
+        ) {
+          texto =
+            "El servidor tardó demasiado en procesar y el túnel cortó la espera (Cloudflare corta a los 100 segundos): restaura con partes más pequeñas o desde una conexión más rápida.";
+        }
+        setAvisoCanciones({ tipo: "error", texto });
         return;
       }
       setInformeCanciones(data.informe);
@@ -282,7 +311,9 @@ export function useRespaldoCanciones(sub: string) {
       setSubiendoCanciones(false);
       setAvisoCanciones({
         tipo: "error",
-        texto: "No se pudo subir el archivo (¿se cortó la conexión?).",
+        texto: infoCanciones?.detrasDeProxy
+          ? "La subida se cortó a medio camino. Detrás de Cloudflare solo se pueden subir archivos de ~95 MB o menos: usa las partes que genera la app («Descargar parte»)."
+          : "No se pudo subir el archivo (¿se cortó la conexión?).",
       });
     };
     xhr.send(archivo);
