@@ -61,6 +61,10 @@ export async function GET() {
           ? {
               id: siguiente.id,
               titulo: siguiente.titulo,
+              artista: siguiente.artista,
+              album: siguiente.album || undefined,
+              portada: siguiente.portada,
+              duracionSeg: siguiente.duracionMs / 1000,
               audioUrl: siguiente.audioUrl,
             }
           : undefined,

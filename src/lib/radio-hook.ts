@@ -234,6 +234,23 @@ function senalAnteriorALaReproduccionActual(
   );
 }
 
+function pistaSiguienteEnVivo(actual: Cancion | null): Cancion | null {
+  const siguiente = actual?.siguiente;
+  if (!siguiente) return null;
+  const inicioActual = actual.empezoISO ? Date.parse(actual.empezoISO) : NaN;
+  const inicioSiguiente =
+    Number.isFinite(inicioActual) &&
+    typeof actual.duracionSeg === "number" &&
+    actual.duracionSeg > 0
+      ? inicioActual + actual.duracionSeg * 1000
+      : Date.now();
+  return {
+    ...siguiente,
+    empezoISO: new Date(inicioSiguiente).toISOString(),
+    origen: "biblioteca",
+  };
+}
+
 // Cómo terminó el intento de dejar el audio en el punto en vivo:
 //   "sin-saltos": el navegador no respeta los saltos (un servidor sin rangos);
 //   "sin-datos": dejó de llegar el audio (la conexión se colgó);
@@ -794,14 +811,17 @@ export function useRadio(preview = false) {
         }
         const lista = reservaRef.current;
         const reutilizandoFuente =
-          mismaFuente(el, url) && !el.error && !reconectarFuente;
+          mismaFuente(el, url) &&
+          !el.error &&
+          !el.ended &&
+          !reconectarFuente;
         if (lista && lista.id === id && lista.blob) {
           reservaRef.current = null;
           asignarFuente(el, lista.url, lista.blob);
           reconectarFuenteRef.current = false;
         } else {
           if (lista && lista.id !== id) soltarReserva();
-          if (!mismaFuente(el, url) || el.error || reconectarFuente) {
+          if (!mismaFuente(el, url) || el.error || el.ended || reconectarFuente) {
             const memoria = sinSaltosRef.current
               ? await descargarEnMemoria(url, control.signal, alProgresar)
               : null;
@@ -966,6 +986,9 @@ export function useRadio(preview = false) {
           : 0;
       const edadSenalMs =
         recibidaMs === null ? Number.POSITIVE_INFINITY : ahoraMs - recibidaMs;
+      const siguienteAlTermino = terminadaRef.current
+        ? pistaSiguienteEnVivo(actual)
+        : null;
       const senalEnCache = Boolean(
         actual?.audioUrl &&
         edadSenalMs >= 0 &&
@@ -974,7 +997,9 @@ export function useRadio(preview = false) {
         !terminadaRef.current,
       );
       let resultado: EstadoSenal;
-      if (senalEnCache && actual) {
+      if (siguienteAlTermino) {
+        resultado = { tipo: "cancion", cancion: siguienteAlTermino };
+      } else if (senalEnCache && actual) {
         resultado = { tipo: "cancion", cancion: actual };
       } else {
         resultado = await pedirSenal(control.signal);

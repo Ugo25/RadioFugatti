@@ -1,4 +1,8 @@
-import { RADIO_CONFIG, type EstadoSenal } from "./radio-config";
+import {
+  RADIO_CONFIG,
+  type EstadoSenal,
+  type SiguienteCancion,
+} from "./radio-config";
 
 function idCliente(): string {
   if (typeof window === "undefined") return "";
@@ -120,9 +124,25 @@ export async function pedirSenal(senal?: AbortSignal): Promise<EstadoSenal> {
     };
   }
   if (!res.ok || !data || !data.titulo) return { tipo: "apagada" };
-  const siguiente = data.siguiente as
-    | { id?: unknown; audioUrl?: unknown }
-    | undefined;
+  const siguiente = data.siguiente as Record<string, unknown> | undefined;
+  const siguienteId = cadena(siguiente?.id);
+  const siguienteTitulo = cadena(siguiente?.titulo);
+  const siguienteUrl = cadena(siguiente?.audioUrl);
+  const siguientePista: SiguienteCancion | undefined =
+    siguienteId && siguienteTitulo && siguienteUrl
+      ? {
+          id: siguienteId,
+          titulo: siguienteTitulo,
+          artista: cadena(siguiente?.artista) ?? "",
+          album: cadena(siguiente?.album),
+          portada: cadena(siguiente?.portada),
+          duracionSeg:
+            typeof siguiente?.duracionSeg === "number"
+              ? siguiente.duracionSeg
+              : undefined,
+          audioUrl: siguienteUrl,
+        }
+      : undefined;
   return {
     tipo: "cancion",
     cancion: {
@@ -152,8 +172,9 @@ export async function pedirSenal(senal?: AbortSignal): Promise<EstadoSenal> {
       audioUrl: cadena(data.audioUrl),
       letra: Array.isArray(data.letra) ? (data.letra as string[]) : undefined,
       origen: "biblioteca",
-      siguienteId: cadena(siguiente?.id),
-      siguienteUrl: cadena(siguiente?.audioUrl),
+      siguienteId,
+      siguienteUrl,
+      siguiente: siguientePista,
     },
   };
 }

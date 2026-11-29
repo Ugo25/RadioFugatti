@@ -33,6 +33,16 @@ export const RADIO_CONFIG: {
   topeDescargaMs: 4 * 60_000,
 };
 
+export type SiguienteCancion = {
+  id: string;
+  titulo: string;
+  artista: string;
+  album?: string;
+  portada?: string;
+  duracionSeg?: number;
+  audioUrl: string;
+};
+
 export type Cancion = {
   id: string;
   titulo: string;
@@ -46,6 +56,7 @@ export type Cancion = {
   origen?: "biblioteca";
   siguienteId?: string;
   siguienteUrl?: string;
+  siguiente?: SiguienteCancion;
 };
 
 export const TEXTOS = {
