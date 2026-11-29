@@ -853,6 +853,17 @@ export function useRadio(preview = false) {
           empezoMsRef.current,
         );
       let resultado = await pedirSenal(control.signal);
+      for (let intento = 0; intento < 2; intento++) {
+        if (
+          control.signal.aborted ||
+          (resultado.tipo !== "sinRespuesta" && resultado.tipo !== "apagada")
+        ) {
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 500 * (intento + 1)));
+        if (control.signal.aborted) return;
+        resultado = await pedirSenal(control.signal);
+      }
       // La canción que ya terminó puede seguir al aire un rato: el reloj del
       // teléfono y el del servidor no coinciden exactamente y, sobre todo, la
       // duración que anuncia el servidor (medida del archivo) puede ser unos
@@ -867,7 +878,11 @@ export function useRadio(preview = false) {
       if (alTermino && !control.signal.aborted) {
         // Techo por si el servidor nunca cambia (la señal quedó clavada en
         // una canción que ya terminó): no puede ser una espera eterna.
-        let finalMs = Date.now() + MS_ESPERA_RELEVO;
+        const topeAbsolutoMs = Date.now() + MS_TOPE_RELEVO;
+        let finalMs = Math.min(
+          Date.now() + MS_ESPERA_RELEVO,
+          topeAbsolutoMs,
+        );
         let reintentos = 0;
         while (
           resultado.tipo === "cancion" &&
@@ -892,22 +907,35 @@ export function useRadio(preview = false) {
             if (restanteMs > 0) {
               const nuevoTope = Math.min(
                 Date.now() + restanteMs + MS_COLCHON_RELEVO,
-                Date.now() + MS_TOPE_RELEVO,
+                topeAbsolutoMs,
               );
               if (nuevoTope > finalMs) finalMs = nuevoTope;
             }
           }
           // Sin respuestas seguidas: se suelta el bucle rápido para que el
           // flujo normal muestre el aviso de red y reintentar con calma.
-          if (resultado.tipo === "sinRespuesta" && ++reintentos >= 3) break;
+          if (resultado.tipo === "sinRespuesta") {
+            if (++reintentos >= 3) break;
+          } else {
+            reintentos = 0;
+          }
         }
+      }
+      if (control.signal.aborted) return;
+      if (
+        terminadaRef.current &&
+        resultado.tipo === "cancion" &&
+        mismaVuelta(resultado.cancion)
+      ) {
+        terminadaRef.current = false;
+        setAviso(TEXTOS.tarda);
+        return;
       }
       // Una conexión que se colgó (o falló) una vez no suele hacerlo dos veces
       // (la segunda petición va por otra conexión): un reintento.
       if (resultado.tipo === "sinRespuesta" && !control.signal.aborted) {
         resultado = await pedirSenal(control.signal);
       }
-      if (control.signal.aborted) return;
       if (resultado.tipo === "silencio") {
         cortarPorSilencio(resultado);
         return;

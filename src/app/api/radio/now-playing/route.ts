@@ -67,7 +67,14 @@ export async function GET() {
       },
       { headers: { "Cache-Control": "no-store" } },
     );
-  } catch {
-    return Response.json(null, { status: 503 });
+  } catch (error) {
+    console.error(
+      "[radio/now-playing] no se pudo calcular la señal:",
+      error instanceof Error ? error.message : String(error),
+    );
+    return Response.json(null, {
+      status: 503,
+      headers: { "Cache-Control": "no-store" },
+    });
   }
 }
