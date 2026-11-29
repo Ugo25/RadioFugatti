@@ -33,12 +33,14 @@ function medir(): { version: number; cambios: Sellos } {
 }
 
 export async function GET(req: NextRequest) {
-  const desde = Number(new URL(req.url).searchParams.get("desde") ?? 0) || 0;
+  const parametros = new URL(req.url).searchParams;
+  const esperarCambios = parametros.has("desde");
+  const desde = Number(parametros.get("desde") ?? 0) || 0;
   const limite = Date.now() + AGUANTE_MS;
   let estado = medir();
 
   while (
-    desde > 0 &&
+    esperarCambios &&
     estado.version === desde &&
     Date.now() < limite &&
     !req.signal.aborted

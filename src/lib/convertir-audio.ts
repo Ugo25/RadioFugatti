@@ -1,4 +1,8 @@
-import { spawn } from "node:child_process";
+import {
+  spawn,
+  type ChildProcessByStdio,
+} from "node:child_process";
+import type { Readable } from "node:stream";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -93,7 +97,7 @@ export function convertirAMp3(
       resolve(ok);
     };
 
-    let hijo: ReturnType<typeof spawn>;
+    let hijo: ChildProcessByStdio<null, null, Readable>;
     try {
       hijo = spawn(ffmpeg, args, { stdio: ["ignore", "ignore", "pipe"] });
     } catch (error) {

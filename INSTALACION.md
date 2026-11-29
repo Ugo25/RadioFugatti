@@ -102,8 +102,10 @@ Configuración).
   seguridad que generes o programes desde el panel.
 
 Si algún día actualizas el código (descomprimes una versión nueva en
-la misma carpeta), **no borres ni sobrescribas** `media/` ni
-`respaldos/`: ahí está todo lo tuyo.
+la misma carpeta), **no borres ni sobrescribas** `media/`,
+`respaldos/` ni tu `.env.local` (ahí están tu PIN del panel y, si la
+publicaste, las variables de tu proxy): ahí está todo lo tuyo. El
+`.env.local` que trae el paquete es para una instalación desde cero.
 
 Una copia que vive en el mismo disco que la radio no te salva si el
 equipo se pierde o le roban: **descarga los ZIP de `respaldos/` y
@@ -152,6 +154,128 @@ marcador `tu-dominio.com`):
 ```bash
 pm2 start npm --name fugatti --cwd /ruta/a/fugatti-radio -- start
 ```
+
+### Si las canciones arrancan siempre desde el principio
+
+La radio salta al minuto en vivo de cada canción, y para eso el navegador
+pide al servidor **trozos del archivo** (una petición con cabecera
+`Range` y una respuesta `206 Partial Content`). La radio los admite por
+sí misma; lo que puede romperlos es un proxy inverso, un CDN o el panel
+del hosting que se interpone. Cuando pasa, el navegador recibe la
+canción como un chorro que solo corre hacia adelante, no puede saltar, y
+**cualquier canción arranca desde el segundo 0**, en web y en móvil.
+
+Para comprobarlo con la radio ya publicada, abre
+`https://tu-dominio.com/api/radio/now-playing` en el navegador, copia el
+valor de `audioUrl` y pide sus primeros 100 bytes (sustituye tu dominio):
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -r 0-99 "https://tu-dominio.com/api/biblioteca/audio/NOMBRE-DE-ARCHIVO.mp3"
+```
+
+Responde `206` si todo va bien y `200` si ese intermediario está
+ignorando los rangos. En ese caso, quien administra el servidor tiene que
+asegurar de que las peticiones a `/api/biblioteca/audio/` conserven su
+cabecera `Range` al pasar por el proxy o el CDN.
+
+Desde la versión 2.1.15 la radio se defiende sola de todos modos: si
+nota que no puede saltar, descarga la canción entera y la reproduce desde
+la memoria del dispositivo. Cuesta unos segundos más al arrancar cada
+canción y más datos móviles, así que conviene arreglar la causa.
+
+### Si el botón de play se queda girando
+
+Hasta la versión 2.1.15, si la conexión se quedaba colgada justo al pulsar
+play, el reproductor esperaba sin límite y los toques no hacían nada: solo
+se salía recargando la página. Desde la 2.1.16 ninguna espera es infinita.
+Lo que puede leerse bajo el botón:
+
+- **«Sintonizando el punto en vivo…»**: normal mientras arranca. Con una
+  conexión sana dura de uno a unos pocos segundos.
+- **«Descargando la canción… N %»**: una petición del audio se colgó (o el
+  servidor no admite rangos). La radio se trae la canción entera por otra
+  conexión y sigue sola.
+- **«La conexión está tardando. Toca ▶ para volver a intentarlo.»**: la red
+  no contestó. Toca ▶: el intento nuevo sale por otra conexión.
+- **«No se pudo conectar con la señal: revisa tu conexión.»** o **«El
+  reproductor no pudo cargar. Revisa tu conexión o intenta de nuevo.»**: no
+  hay red o el servidor no responde.
+- Mientras carga, tocar el botón **corta la espera** (el botón se anuncia
+  como «Detener la carga»).
+
+Si «Descargando la canción…» sale en todas las canciones, revisa la sección
+anterior: el servidor no está admitiendo rangos.
+
+### Si en el móvil la radio tarda en contestar al play
+
+En un teléfono la página tarda varios segundos en estar lista (en una
+computadora es casi al instante). Hasta la 2.1.16, un toque dado antes de
+ese momento se perdía: parecía que la radio no contestaba hasta recargar.
+Desde la 2.1.17 ese primer toque queda anotado y la radio arranca sola en
+cuanto la página está lista. Si aun así no arranca, espera a que el botón
+deje de girar y vuelve a tocar: cada toque es un intento nuevo.
+
+También desde 2.1.17, la canción siguiente no se descarga hasta que la
+radio ha sonado al menos una vez, para no partirse la conexión con el
+audio que acabas de pedir.
+
+### Si la música se detenía al cambiar de canción
+
+Hasta la 2.1.18, al terminar una canción el reproductor cambiaba a un
+segundo audio que había estado reservando en segundo plano. En el móvil,
+el navegador solo deja sonar al audio que el propio oyente desbloqueó con
+su toque, así que ese relevo a veces dejaba la radio muda hasta el
+siguiente play (por eso no pasaba siempre: dependía de si el relevo
+alcanzaba a prepararse). Desde la 2.1.18 hay un único audio para toda la
+sesión y la canción siguiente se reserva en memoria para ese mismo
+elemento. Además, el primer toque desbloquea el audio en el acto (así lo
+exige iOS), antes de pedir la señal.
+
+### Si al cambiar de canción la siguiente tardaba en arrancar
+
+Hasta la 2.1.19, al terminar una canción el reproductor volvía a pedir la
+señal y, si el servidor todavía tenía al aire la canción que ya terminó
+(los relojes del teléfono y del servidor no coinciden al segundo), la
+volvía a «sintonizar»: repetía su último segundo, volvía a terminar y
+volvía a intentar, hasta que el servidor cambiaba. Eso era el silencio de
+unos segundos entre canción y canción. Ahora se espera el relevo pidiendo
+la señal cada medio segundo, y la canción nueva arranca desde la copia que
+se reservó en memoria mientras sonaba la anterior. En un móvil con mala
+señal puede notarse medio segundo o algo más, pero ya no hay espera a ciegas
+ni re-sintonizaciones de una canción terminada.
+
+### Si el cambio de canción se quedaba en loop (móvil) o la primera carga tardaba (web)
+
+Hasta la 2.1.20 había dos restos. Uno: la duración que anuncia el servidor
+viene de medir el archivo, y puede ser unos segundos mayor que lo que el
+audio dura de verdad al reproducirlo (el reproductor llega al final antes
+del relevo); la espera del relevo era fija y, al agotarse, volvía a
+sintonizar la canción terminada — en el móvil eso quedaba en loop con el
+botón girando. Ahora la espera se estira hasta lo que falta de la canción
+según el servidor, con un máximo de 90 s. Dos: al llegar el relevo, la
+reserva de la canción que iba a sonar se descartaba para bajar la
+siguiente, y el audio la volvía a pedir por red (descarga doble: la primera
+carga en web tardaba más de la cuenta). Ahora suena primero y después se
+reserva la próxima.
+
+### Si la biblioteca mezclaba formatos y pesos
+
+Desde la 2.1.21, toda canción que se sube por el panel se convierte con
+ffmpeg (incluido en el paquete, no hay que instalar nada) a MP3 constante
+de 160 kbps, 44,1 kHz, estéreo y sin portada incrustada — el mismo trato
+que Radio Chiripa da a sus subidas. Acepta MP3, M4A, FLAC, OGG y WAV de
+hasta 60 MB; si la conversión falla, la canción se guarda tal como llegó.
+Las canciones que ya estaban guardadas no cambian solas: para pasarlas al
+mismo formato, con la radio detenida, corre
+
+```bash
+node scripts/convertir-biblioteca.mjs --probar   # solo muestra qué haría
+node scripts/convertir-biblioteca.mjs            # convierte
+```
+
+Los originales quedan apartados en `media/biblioteca-originales/`
+(bórralos cuando compruebes que todo suena bien) y el comando es
+repetible: si se corta, al volver a correrlo sigue donde iba.
 
 ## 8. Tipografía de marca
 

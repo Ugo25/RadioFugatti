@@ -12,6 +12,8 @@ import { consultaTodas, ejecutar, conexion, consultaUnica } from "./db";
 
 export const DIR_BIBLIOTECA = path.join(process.cwd(), "media", "biblioteca");
 const DIR_PORTADAS = path.join(DIR_BIBLIOTECA, "portadas");
+// Mientras una subida se convierte, vive aquí: al terminar, en la biblioteca
+// solo entra el MP3 resultante (o el original si la conversión falló).
 const DIR_TMP_CONVERSION = path.join(process.cwd(), "media", "tmp");
 
 function moverArchivo(origen: string, destino: string): void {
@@ -44,6 +46,7 @@ export type CancionBiblioteca = {
   albumId?: string;
   portada?: string;
   duracionSeg: number;
+  duracionMs?: number;
   tamanoBytes: number;
   subidoISO: string;
   activa: boolean;
@@ -145,7 +148,7 @@ async function buscarPortadaSpotify(
 
 const COLUMNAS = `
   id, archivo, titulo, artista, album, albumId, portada,
-  duracionSeg, tamanoBytes, subidoISO, activa, huella
+  duracionSeg, duracionMs, tamanoBytes, subidoISO, activa, huella
 ` as const;
 
 type FilaCancion = Record<string, unknown>;
@@ -160,6 +163,7 @@ function filaACancion(fila: Record<string, unknown>): CancionBiblioteca {
     albumId: fila.albumId ? String(fila.albumId) : undefined,
     portada: fila.portada ? String(fila.portada) : undefined,
     duracionSeg: Number(fila.duracionSeg),
+    duracionMs: Number(fila.duracionMs) || undefined,
     tamanoBytes: Number(fila.tamanoBytes),
     subidoISO: String(fila.subidoISO),
     activa: Number(fila.activa) === 1,
@@ -216,7 +220,7 @@ function escribirIndice(lista: CancionBiblioteca[]): void {
   try {
     ejecutar("DELETE FROM canciones");
     const stmt = conexion().prepare(
-      `INSERT INTO canciones (${COLUMNAS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO canciones (${COLUMNAS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     for (const c of lista) {
       if (!c || !c.id || !c.archivo) continue;
@@ -229,6 +233,7 @@ function escribirIndice(lista: CancionBiblioteca[]): void {
         c.albumId ?? null,
         c.portada ?? null,
         c.duracionSeg,
+        c.duracionMs ?? 0,
         c.tamanoBytes,
         c.subidoISO,
         c.activa ? 1 : 0,
@@ -249,6 +254,53 @@ export function escribirBiblioteca(lista: CancionBiblioteca[]): void {
 
 export function huellaDeCancion(cancion: CancionBiblioteca): string | null {
   return huellaDe(cancion);
+}
+
+export async function recalibrarDuracionesBiblioteca(): Promise<number> {
+  const pendientes = leerBiblioteca().filter((c) => !c.duracionMs);
+  const precisas: { id: string; archivo: string; duracionMs: number }[] = [];
+
+  for (const cancion of pendientes) {
+    const archivo = nombreSeguro(cancion.archivo);
+    if (!archivo) continue;
+    try {
+      const meta = await parseFile(path.join(DIR_BIBLIOTECA, archivo), {
+        duration: true,
+      });
+      const duracionMs = Math.round((meta.format.duration ?? 0) * 1000);
+      if (duracionMs > 0) {
+        precisas.push({ id: cancion.id, archivo, duracionMs });
+      }
+    } catch (error) {
+      console.warn(
+        `[biblioteca] no se pudo precisar la duración de «${cancion.titulo}»:`,
+        error instanceof Error ? error.message : String(error),
+      );
+    }
+  }
+
+  if (!precisas.length) return 0;
+  return enCola(() => {
+    const db = conexion();
+    const actualizar = db.prepare(
+      "UPDATE canciones SET duracionMs = ? WHERE id = ? AND archivo = ? AND duracionMs = 0",
+    );
+    db.exec("BEGIN IMMEDIATE");
+    let cambiadas = 0;
+    try {
+      for (const pista of precisas) {
+        cambiadas += Number(
+          actualizar.run(pista.duracionMs, pista.id, pista.archivo).changes,
+        );
+      }
+      if (cambiadas) avanzarSello();
+      db.exec("COMMIT");
+      return cambiadas;
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  });
 }
 
 export function archivosAudioEnDisco(): Set<string> {
@@ -359,6 +411,7 @@ export async function agregarArchivo(
     let artista = "";
     let album = "";
     let duracionSeg = 0;
+    let duracionMs = 0;
     let portada: string | undefined;
 
     try {
@@ -367,7 +420,8 @@ export async function agregarArchivo(
       artista =
         meta.common.artist?.trim() || meta.common.albumartist?.trim() || "";
       album = meta.common.album?.trim() || "";
-      duracionSeg = Math.round(meta.format.duration ?? 0);
+      duracionMs = Math.round((meta.format.duration ?? 0) * 1000);
+      duracionSeg = Math.round(duracionMs / 1000);
       const foto = meta.common.picture?.[0];
       if (foto?.data?.length) {
         const extFoto = foto.format.includes("png") ? "png" : "jpg";
@@ -392,8 +446,11 @@ export async function agregarArchivo(
         datosFinales = fs.readFileSync(ruta);
         try {
           const meta = await parseFile(ruta, { duration: true });
-          const real = Math.round(meta.format.duration ?? 0);
-          if (real > 0) duracionSeg = real;
+          const realMs = Math.round((meta.format.duration ?? 0) * 1000);
+          if (realMs > 0) {
+            duracionMs = realMs;
+            duracionSeg = Math.round(realMs / 1000);
+          }
         } catch {}
       } else {
         console.warn(
@@ -445,6 +502,7 @@ export async function agregarArchivo(
       album: album || undefined,
       portada,
       duracionSeg,
+      duracionMs,
       tamanoBytes: datosFinales.length,
       subidoISO: new Date().toISOString(),
       activa: true,
@@ -553,6 +611,7 @@ export async function adoptarArchivoDeRespaldo(
     let artista = "";
     let album = "";
     let duracionSeg = 0;
+    let duracionMs = 0;
     let portada: string | undefined;
     try {
       const meta = await parseFile(ruta, { duration: true });
@@ -560,7 +619,8 @@ export async function adoptarArchivoDeRespaldo(
       artista =
         meta.common.artist?.trim() || meta.common.albumartist?.trim() || "";
       album = meta.common.album?.trim() || "";
-      duracionSeg = Math.round(meta.format.duration ?? 0);
+      duracionMs = Math.round((meta.format.duration ?? 0) * 1000);
+      duracionSeg = Math.round(duracionMs / 1000);
       const foto = meta.common.picture?.[0];
       if (foto?.data?.length) {
         const extFoto = foto.format.includes("png") ? "png" : "jpg";
@@ -576,7 +636,10 @@ export async function adoptarArchivoDeRespaldo(
     titulo = info.titulo || titulo || "Sin título";
     artista = info.artista || artista || "Artista desconocido";
     album = info.album || album;
-    if (info.duracionSeg) duracionSeg = info.duracionSeg;
+    if (duracionMs <= 0 && info.duracionSeg) {
+      duracionSeg = info.duracionSeg;
+      duracionMs = Math.round(info.duracionSeg * 1000);
+    }
 
     const previa = leerBiblioteca();
     const duplicada = buscarDuplicado(
@@ -603,6 +666,7 @@ export async function adoptarArchivoDeRespaldo(
       ...(album ? { album } : {}),
       portada,
       duracionSeg,
+      duracionMs,
       tamanoBytes: stat.size,
       subidoISO: new Date().toISOString(),
       activa: true,
@@ -700,9 +764,10 @@ export async function pistasSenalBiblioteca(): Promise<PistaSenal[]> {
       album:
         (c.albumId ? nombresAlbumes[c.albumId] : undefined) ?? c.album ?? "",
       portada: c.portada,
-      duracionMs: c.duracionSeg * 1000,
+      duracionMs: c.duracionMs || c.duracionSeg * 1000,
       origen: "biblioteca",
-      audioUrl: `/api/biblioteca/audio/${c.archivo}`,
+      // `plano=1`: el audio sin la etiqueta ID3v2 inicial (ver la ruta del audio).
+      audioUrl: `/api/biblioteca/audio/${c.archivo}?plano=1`,
     };
     return pista;
   });

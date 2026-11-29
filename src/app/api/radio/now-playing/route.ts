@@ -37,6 +37,11 @@ export async function GET() {
 
     const { pista, transcurridoMs, indice } = aire;
 
+    // La misma hora para las dos fechas: con `servidorISO` el oyente pasa
+    // `empezoISO` a su propio reloj y el punto en vivo no depende de que los
+    // dos relojes coincidan.
+    const ahora = Date.now();
+
     const siguiente = senal.pistas.length
       ? senal.pistas[(indice + 1) % senal.pistas.length]
       : undefined;
@@ -47,8 +52,9 @@ export async function GET() {
         artista: pista.artista,
         album: pista.album || undefined,
         portada: pista.portada,
-        duracionSeg: Math.round(pista.duracionMs / 1000),
-        empezoISO: new Date(Date.now() - transcurridoMs).toISOString(),
+        duracionSeg: pista.duracionMs / 1000,
+        empezoISO: new Date(ahora - transcurridoMs).toISOString(),
+        servidorISO: new Date(ahora).toISOString(),
         audioUrl: pista.audioUrl,
         origen: "biblioteca",
         siguiente: siguiente?.audioUrl

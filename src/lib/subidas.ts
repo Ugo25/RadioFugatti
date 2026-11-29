@@ -539,7 +539,7 @@ export async function todosArchivosMultipart(
   req: Request,
   topePorArchivo: number,
   maximoArchivos = 12,
-): Promise<string[] | null | "grande"> {
+): Promise<{ ruta: string; nombre: string }[] | null | "grande"> {
   const tipoContenido = req.headers.get("content-type") ?? "";
   if (!tipoContenido.toLowerCase().includes("multipart/form-data")) return null;
   const limite = /boundary=(?:"([^"]+)"|([^;,\s]+))/i.exec(tipoContenido);
@@ -553,7 +553,7 @@ export async function todosArchivosMultipart(
   const dirTmp = path.join(process.cwd(), "media", "tmp");
   fs.mkdirSync(dirTmp, { recursive: true });
   const cierre = Buffer.from(`--${boundary}`);
-  const temporales: string[] = [];
+  const temporales: { ruta: string; nombre: string }[] = [];
 
 
   let buffer = Buffer.alloc(0);
@@ -569,7 +569,7 @@ export async function todosArchivosMultipart(
     );
   const limpiar = () => {
     escritor?.destroy();
-    for (const t of temporales) fs.rmSync(t, { force: true });
+    for (const t of temporales) fs.rmSync(t.ruta, { force: true });
   };
 
   try {
@@ -595,9 +595,13 @@ export async function todosArchivosMultipart(
               rechazado = true;
               break;
             }
+            // El nombre que el navegador mandó para el archivo: sin él, una
+            // canción sin etiquetas queda titulada como el archivo temporal.
+            const nombreOriginal =
+              /filename="((?:[^"\\]|\\.)*)"/i.exec(cabeceras)?.[1] ?? "";
             const rutaTemp = nuevaTemporal();
             escritor = fs.createWriteStream(rutaTemp, { fd: fs.openSync(rutaTemp, "w") });
-            temporales.push(rutaTemp);
+            temporales.push({ ruta: rutaTemp, nombre: nombreOriginal });
           }
           buffer = buffer.subarray(finCab + 4);
           enDatos = true;

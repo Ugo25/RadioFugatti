@@ -95,7 +95,7 @@ function mover(origen, destino) {
 }
 
 const actualizar = db.prepare(
-  "UPDATE canciones SET archivo = ?, tamanoBytes = ?, duracionSeg = ?, huella = ? WHERE id = ?",
+  "UPDATE canciones SET archivo = ?, tamanoBytes = ?, duracionSeg = ?, duracionMs = ?, huella = ? WHERE id = ?",
 );
 
 let convertidas = 0;
@@ -143,9 +143,11 @@ for (const [i, f] of pendientes.entries()) {
   }
 
   let duracionSeg = 0;
+  let duracionMs = 0;
   try {
     const meta = await parseFile(tmpSalida, { duration: true });
-    duracionSeg = Math.round(meta.format.duration ?? 0);
+    duracionMs = Math.round((meta.format.duration ?? 0) * 1000);
+    duracionSeg = Math.round(duracionMs / 1000);
   } catch {}
   if (duracionSeg <= 0) {
     console.warn(`${etiqueta}: el resultado no tiene duración válida, se salta`);
@@ -162,7 +164,7 @@ for (const [i, f] of pendientes.entries()) {
     // 1) el original se aparta; 2) entra el convertido; 3) se actualiza la base
     mover(rutaVieja, path.join(dirOriginales, f.archivo));
     mover(tmpSalida, rutaNueva);
-    actualizar.run(archivoNuevo, tamano, duracionSeg, huella, f.id);
+    actualizar.run(archivoNuevo, tamano, duracionSeg, duracionMs, huella, f.id);
   } catch (error) {
     console.error(`${etiqueta}: error al reemplazar (${error.message}). Revisa ${dirOriginales}`);
     fallidas++;

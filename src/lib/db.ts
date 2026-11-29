@@ -222,6 +222,14 @@ export const MIGRACIONES: PasoMigracion[] = [
         BEGIN UPDATE centinela_versiones SET version = version + 1 WHERE clave = 'senal'; END;
     `,
   },
+  {
+    version: 3,
+    descripcion: "duración precisa de las canciones para la señal",
+    sql: `
+      ALTER TABLE canciones ADD COLUMN duracionMs INTEGER NOT NULL DEFAULT 0;
+      INSERT OR IGNORE INTO sello_biblioteca (id, sello) VALUES (1, 0);
+    `,
+  },
 ];
 
 function aplicarMigraciones(): void {

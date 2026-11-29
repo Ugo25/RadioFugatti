@@ -5,6 +5,60 @@ import { Toaster } from "@/components/ui/toaster";
 import { eventoActivo, leerFestival, logoActual } from "@/lib/festival-datos";
 export const dynamic = "force-dynamic";
 
+// Nace con el HTML de la página, antes de que exista cualquier componente: un
+// móvil lento tarda varios segundos en hidratar el reproductor y los toques
+// dados antes de ese momento se perdían (el botón no escuchaba todavía). Este
+// guion los anota en cuanto pasan; el reproductor los recoge al montar y
+// arranca solo. También reanuda el AudioContext de la página dentro del gesto,
+// que es la única forma de que iOS lo deje sonar más tarde.
+const TOQUE_TEMPRANO = `(function(){
+  try {
+    var CLAVE = "fugatti-toque-temprano";
+    var pulsar = function () {
+      try {
+        localStorage.setItem(CLAVE, String(Date.now()));
+      } catch (e) {}
+      try {
+        var audio = window.__fugattiRadioAudio;
+        if (!audio) {
+          audio = new Audio();
+          window.__fugattiRadioAudio = audio;
+          var silencio = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
+          audio.src = silencio;
+          try {
+            var reproduccion = audio.play();
+            if (reproduccion && typeof reproduccion.then === "function") {
+              reproduccion.then(function () {
+                if (audio.getAttribute("src") === silencio) audio.pause();
+              }, function () {});
+            }
+          } catch (e) {}
+        }
+      } catch (e) {}
+      try {
+        var AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) {
+          var ctx = window.__fugattiAudioContext;
+          if (!ctx) {
+            ctx = new AudioContext();
+            window.__fugattiAudioContext = ctx;
+          }
+          if (ctx.state === "suspended") ctx.resume();
+        }
+      } catch (e) {}
+    };
+    var dentro = function (nodo) {
+      for (; nodo && nodo !== document; nodo = nodo.parentElement) {
+        if (nodo.classList && (nodo.classList.contains("fugatti-cta") || nodo.classList.contains("fugatti-tarjeta"))) return true;
+      }
+      return false;
+    };
+    document.addEventListener("click", function (e) { if (dentro(e.target)) pulsar(); }, true);
+    document.addEventListener("touchend", function (e) { if (dentro(e.target)) pulsar(); }, true);
+    document.addEventListener("keydown", function (e) { if ((e.key === " " || e.key === "Enter") && dentro(e.target)) pulsar(); }, true);
+  } catch (e) {}
+})();`;
+
 async function urlBase(): Promise<string> {
   const festival = leerFestival();
   if (festival.sitioUrl) return festival.sitioUrl.replace(/\/+$/, "");
@@ -21,12 +75,11 @@ export async function generateMetadata(): Promise<Metadata> {
   const f = leerFestival();
   const base = await urlBase();
   const logo = logoActual(f);
-  const nombreMarca = f.nombre.replace(/^(?:radio|raddio)\s+/i, "").trim() || "Fugatti";
 
   const imagen = logo.startsWith("http") ? logo : `${base}${logo}`;
-  const titulo = `Radio ${nombreMarca} · ${f.subtitulo}`;
+  const titulo = `Radio ${f.nombre} · ${f.subtitulo}`;
   const descripcion =
-    `La radio del Festival ${nombreMarca}: música y arte en una sola señal. ` +
+    `La radio del Festival ${f.nombre}: música y arte en una sola señal. ` +
     `${f.fechas} · ${f.lugar}, ${f.ciudad}.` +
     (eventoActivo(f)
       ? ` Boletos ${f.fase} disponibles.`
@@ -36,12 +89,12 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(base),
     title: titulo,
     description: descripcion,
-    applicationName: nombreMarca,
+    applicationName: f.nombre,
 
     openGraph: {
       title: titulo,
       description: `${f.subtitulo}. ${f.fechas} · ${f.lugar}, ${f.ciudad}.`,
-      siteName: nombreMarca,
+      siteName: f.nombre,
       type: "website",
 
       ...(logo ? { images: [imagen] } : {}),
@@ -69,6 +122,7 @@ export default function RootLayout({
   return (
     <html lang="es" suppressHydrationWarning>
       <body className="antialiased bg-background text-foreground">
+        <script dangerouslySetInnerHTML={{ __html: TOQUE_TEMPRANO }} />
         {children}
         <Toaster />
       </body>

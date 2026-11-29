@@ -169,9 +169,11 @@ export function ReproductorRadio({
             aria-label={
               preview
                 ? "Vista previa: la señal no suena aquí"
-                : sonando
-                  ? "Pausar la radio"
-                  : "Reproducir la radio"
+                : iniciando
+                  ? "Detener la carga"
+                  : sonando
+                    ? "Pausar la radio"
+                    : "Reproducir la radio"
             }
             title={preview ? "Vista previa: la señal no suena aquí" : undefined}
             disabled={preview}

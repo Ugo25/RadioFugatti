@@ -24,6 +24,24 @@ export async function register(): Promise<void> {
     );
   }
 
+  void import("./lib/biblioteca")
+    .then(({ recalibrarDuracionesBiblioteca }) =>
+      recalibrarDuracionesBiblioteca(),
+    )
+    .then((actualizadas) => {
+      if (actualizadas) {
+        console.info(
+          `[radio] se precisó la duración de ${actualizadas} canción(es)`,
+        );
+      }
+    })
+    .catch((error: unknown) => {
+      console.error(
+        "[radio] no se pudieron precisar las duraciones de la biblioteca:",
+        error instanceof Error ? error.message : String(error),
+      );
+    });
+
   try {
     const {
       pinFijoConfigurado,

@@ -95,10 +95,10 @@ export async function POST(req: Request) {
   const errores: { nombre: string; error: string }[] = [];
 
   try {
-    for (const temporal of temporales) {
+    for (const { ruta, nombre } of temporales) {
       try {
-        const datos = fs.readFileSync(temporal);
-        const nueva = await agregarArchivo(datos, path.basename(temporal));
+        const datos = fs.readFileSync(ruta);
+        const nueva = await agregarArchivo(datos, nombre || path.basename(ruta));
         if (albumDestino && !nueva.albumId) {
           const editada = editarCancion(nueva.id, { albumId: albumDestino });
           if (editada) subidas.push(editada);
@@ -108,15 +108,15 @@ export async function POST(req: Request) {
         }
       } catch (error) {
         errores.push({
-          nombre: path.basename(temporal),
+          nombre: path.basename(ruta),
           error: error instanceof Error ? error.message : "no se pudo subir",
         });
       } finally {
-        fs.rmSync(temporal, { force: true });
+        fs.rmSync(ruta, { force: true });
       }
     }
   } catch (error) {
-    for (const t of temporales) fs.rmSync(t, { force: true });
+    for (const t of temporales) fs.rmSync(t.ruta, { force: true });
     throw error;
   }
 

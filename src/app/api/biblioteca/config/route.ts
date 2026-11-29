@@ -38,7 +38,7 @@ export const dynamic = "force-dynamic";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
-export const VERSION_PANEL = "2.1.12";
+export const VERSION_PANEL = "2.1.21";
 
 function prohibido() {
   return Response.json(
