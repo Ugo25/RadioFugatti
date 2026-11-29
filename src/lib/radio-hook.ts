@@ -34,6 +34,7 @@ const FINO_SEG = 0.5;
 const MS_RECHAZO = 1_500;
 
 const MS_ARRANQUE = 5_000;
+const MS_DESCARGA_FALLBACK = 45_000;
 const {
   topeSinDatosMs: MS_SIN_DATOS,
   topeSituarMs: MS_SITUAR,
@@ -98,6 +99,7 @@ async function descargarEnMemoria(
   url: string,
   senal?: AbortSignal,
   alProgresar?: (recibidos: number, total: number | null) => void,
+  topeMs = MS_DESCARGA,
 ): Promise<string | null> {
   const ctrl = new AbortController();
   const alAbandonar = () => ctrl.abort();
@@ -106,7 +108,7 @@ async function descargarEnMemoria(
 
 
   let sinDatos = setTimeout(alAbandonar, MS_SIN_DATOS);
-  const tope = setTimeout(alAbandonar, MS_DESCARGA);
+  const tope = setTimeout(alAbandonar, topeMs);
   const liberar = () => {
     clearTimeout(sinDatos);
     clearTimeout(tope);
@@ -198,7 +200,7 @@ const CON_DATOS = [
 const MS_ESPERA_RELEVO = 15_000;
 const MS_REINTENTO_RELEVO = 500;
 const MS_COLCHON_RELEVO = 2_000;
-const MS_TOPE_RELEVO = 90_000;
+const MS_TOPE_RELEVO = 15_000;
 const TOLERANCIA_INICIO_MS = 5_000;
 
 
@@ -789,6 +791,16 @@ export function useRadio(preview = false) {
       try {
         const el = obtenerAudio();
         const reconectarFuente = reconectarFuenteRef.current;
+        const usarReservaLista = () => {
+          const reserva = reservaRef.current;
+          if (reserva?.id !== id || reserva.url !== url || !reserva.blob) {
+            return false;
+          }
+          reservaRef.current = null;
+          asignarFuente(el, reserva.url, reserva.blob);
+          reconectarFuenteRef.current = false;
+          return true;
+        };
 
         const reserva = reservaRef.current;
         if (reserva && reserva.id === id && !reserva.blob && reserva.bajando) {
@@ -798,9 +810,6 @@ export function useRadio(preview = false) {
             if (reserva.blob || !reserva.bajando) break;
             await new Promise((r) => setTimeout(r, 100));
           }
-          if (reservaRef.current === reserva && !reserva.blob) {
-            soltarReserva();
-          }
         }
         const lista = reservaRef.current;
         const reutilizandoFuente =
@@ -808,15 +817,18 @@ export function useRadio(preview = false) {
           !el.error &&
           !el.ended &&
           !reconectarFuente;
-        if (lista && lista.id === id && lista.blob) {
-          reservaRef.current = null;
-          asignarFuente(el, lista.url, lista.blob);
-          reconectarFuenteRef.current = false;
+        if (lista && lista.id === id && lista.url === url && lista.blob) {
+          usarReservaLista();
         } else {
-          if (lista && lista.id !== id) soltarReserva();
+          if (lista && (lista.id !== id || lista.url !== url)) soltarReserva();
           if (!mismaFuente(el, url) || el.error || el.ended || reconectarFuente) {
             const memoria = sinSaltosRef.current
-              ? await descargarEnMemoria(url, control.signal, alProgresar)
+              ? await descargarEnMemoria(
+                  url,
+                  control.signal,
+                  alProgresar,
+                  MS_DESCARGA_FALLBACK,
+                )
               : null;
             if (!vigente()) {
               if (memoria) URL.revokeObjectURL(memoria);
@@ -830,44 +842,68 @@ export function useRadio(preview = false) {
         let situado = await situar(el);
 
         if (
-          situado === "fallo" &&
-          el.error?.code === 2 &&
+          ((situado === "fallo" && el.error?.code === 2) ||
+            (situado === "sin-datos" && !reutilizandoFuente)) &&
           !memoriaDe.get(el)
         ) {
-          console.warn(
-            "[radio] fallo de red al cargar una pista; se reintenta el archivo:",
-            url,
-          );
           asignarFuente(el, url);
-          el.load();
           situado = await situar(el);
         }
 
         if (
-          (situado === "sin-saltos" ||
-            situado === "fallo" ||
-            (situado === "sin-datos" && !reutilizandoFuente)) &&
+          situado !== "listo" &&
+          !memoriaDe.get(el) &&
+          usarReservaLista()
+        ) {
+          situado = await situar(el);
+        }
+
+        if (
+          situado === "sin-saltos" &&
           !memoriaDe.get(el)
         ) {
-          if (situado === "sin-saltos") {
-            console.warn(
-              "[radio] el audio no admite saltos; se reproduce desde memoria:",
+          const reservaEnCurso = reservaRef.current;
+          if (
+            reservaEnCurso?.id === id &&
+            reservaEnCurso.url === url &&
+            reservaEnCurso.bajando
+          ) {
+            setAviso(TEXTOS.descargando);
+            for (
+              let i = 0;
+              i < MS_DESCARGA_FALLBACK / 100;
+              i++
+            ) {
+              if (!vigente()) return;
+              if (reservaRef.current !== reservaEnCurso) break;
+              if (reservaEnCurso.blob || !reservaEnCurso.bajando) break;
+              await new Promise((r) => setTimeout(r, 100));
+            }
+            if (!vigente()) return;
+            if (usarReservaLista()) {
+              sinSaltosRef.current = true;
+              situado = await situar(el);
+            } else {
+              if (reservaRef.current === reservaEnCurso) soltarReserva();
+              situado = "sin-datos";
+            }
+          } else {
+            if (reservaRef.current?.id === id) soltarReserva();
+            const memoria = await descargarEnMemoria(
               url,
+              control.signal,
+              alProgresar,
+              MS_DESCARGA_FALLBACK,
             );
-            sinSaltosRef.current = true;
-          }
-          const memoria = await descargarEnMemoria(
-            url,
-            control.signal,
-            alProgresar,
-          );
-          if (!vigente()) {
-            if (memoria) URL.revokeObjectURL(memoria);
-            return;
-          }
-          if (memoria) {
-            asignarFuente(el, url, memoria);
-            situado = await situar(el);
+            if (!vigente()) {
+              if (memoria) URL.revokeObjectURL(memoria);
+              return;
+            }
+            if (memoria) {
+              sinSaltosRef.current = true;
+              asignarFuente(el, url, memoria);
+              situado = await situar(el);
+            }
           }
         }
 
@@ -882,6 +918,7 @@ export function useRadio(preview = false) {
           if (!el.paused) el.pause();
           sonandoRef.current = false;
           setSonando(false);
+          if (reservaRef.current?.id === id) soltarReserva();
           if (situado === "sin-datos" || situado === "fallo")
             soltarElemento(el);
           setAviso(
@@ -891,6 +928,7 @@ export function useRadio(preview = false) {
           );
           return;
         }
+        if (reservaRef.current?.id === id) soltarReserva();
         const arranco = await Promise.race([
           el.play().then(
             () => true,
@@ -1053,7 +1091,6 @@ export function useRadio(preview = false) {
         resultado.tipo === "cancion" &&
         mismaVuelta(resultado.cancion)
       ) {
-        terminadaRef.current = false;
         setAviso(TEXTOS.tarda);
         return;
       }
