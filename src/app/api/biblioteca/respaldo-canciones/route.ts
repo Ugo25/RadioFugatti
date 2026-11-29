@@ -137,7 +137,6 @@ export async function POST(req: Request) {
     escritor = fs.createWriteStream(rutaZip);
     let escritos = 0;
     let falloEscritor: Error | null = null;
-    // Un disco lleno no debe tumbar el proceso ni dejar la espera de "drain" colgada.
     escritor.on("error", (errorEscritura: Error) => {
       falloEscritor = errorEscritura;
     });

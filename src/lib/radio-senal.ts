@@ -25,10 +25,6 @@ function cadena(v: unknown): string | undefined {
   return typeof v === "string" && v ? v : undefined;
 }
 
-// Pasa "cuándo empezó la canción" de la hora del servidor a la de este
-// dispositivo, para que el punto en vivo no dependa de que ambos relojes
-// coincidan. Como hora del servidor al responder se toma el punto medio entre
-// pedir y recibir. Sin la hora del servidor, se usa la fecha tal cual llega.
 function alRelojDelCliente(
   empezoISO: string | undefined,
   servidorISO: string | undefined,
@@ -45,15 +41,11 @@ function alRelojDelCliente(
   return new Date(empezoMs + (aquiMs - servidorMs)).toISOString();
 }
 
-// Cómo salió una petición con tope.
 export type Pedido<T> =
   | { estado: "ok"; valor: T }
   | { estado: "sinRespuesta" }
   | { estado: "sinRed" };
 
-// Hace una petición con tope de tiempo: si tarda más de `ms`, se abandona la
-// operación (`senal`) o falla la red, se corta. Devuelve lo que devuelva
-// `hacer`, o por qué no llegó la respuesta completa.
 export async function conTope<T>(
   ms: number,
   senal: AbortSignal | undefined,
@@ -71,7 +63,6 @@ export async function conTope<T>(
   try {
     return { estado: "ok", valor: await hacer(ctrl.signal) };
   } catch {
-    // Cortada por el tope o por la operación: la red no dijo que no.
     return vencido || senal?.aborted
       ? { estado: "sinRespuesta" }
       : { estado: "sinRed" };
@@ -81,9 +72,6 @@ export async function conTope<T>(
   }
 }
 
-// Pide la señal. Con `senal`, un toque en el botón la corta. Si la red no
-// contesta en RADIO_CONFIG.topeSenalMs (o se cortó), devuelve "sinRespuesta"
-// con motivo "tarda"; si la petición falló, con motivo "red".
 export async function pedirSenal(senal?: AbortSignal): Promise<EstadoSenal> {
   const pedidoMs = Date.now();
   let recibidoMs = pedidoMs;
@@ -104,7 +92,6 @@ export async function pedirSenal(senal?: AbortSignal): Promise<EstadoSenal> {
       return { res, data };
     },
   );
-  // No contestó a tiempo (colgada) o la petición falló (sin red).
   if (leido.estado !== "ok") {
     return {
       tipo: "sinRespuesta",
@@ -179,8 +166,6 @@ export async function pedirSenal(senal?: AbortSignal): Promise<EstadoSenal> {
   };
 }
 
-// También con tope: si la red se cuelga, el contador de oyentes vuelve a
-// intentarlo en la siguiente vuelta en lugar de quedarse esperando.
 export async function obtenerOyentes(registrar = true): Promise<number | null> {
   const pedido = await conTope(
     RADIO_CONFIG.topeSenalMs,

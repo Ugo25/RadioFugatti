@@ -5,8 +5,6 @@ import { buscarPorArchivo, nombreSeguro, tipoDe } from "@/lib/biblioteca";
 
 export const dynamic = "force-dynamic";
 
-// Tamaño de la etiqueta ID3v2 inicial: 10 bytes de cabecera, el tamaño que ella
-// declara y, si lo tiene, el pie. Ahí dentro vive la portada incrustada.
 function tamanoEtiqueta(ruta: string): number {
   let fd: number | null = null;
   try {
@@ -45,10 +43,6 @@ export async function GET(
     return new Response(null, { status: 404 });
   }
 
-  // La radio pide el audio "plano" (`?plano=1`): sin la etiqueta ID3v2 inicial.
-  // Con la portada fuera de encima, el navegador tiene los metadatos con el
-  // primer bloque de 32 KB en vez de después de descargar más de 1 MB, y puede
-  // saltar al minuto en vivo mucho antes. El panel sigue con la URL normal.
   const salto =
     new URL(req.url).searchParams.get("plano") === "1"
       ? tamanoEtiqueta(ruta)
@@ -62,8 +56,6 @@ export async function GET(
     "Cache-Control": "public, max-age=3600",
   };
 
-  // Los rangos se cuentan sobre el audio que se entrega; en el archivo empiezan
-  // `salto` bytes más adelante.
   const rango = req.headers.get("range");
   if (!rango) {
     const flujo = Readable.toWeb(

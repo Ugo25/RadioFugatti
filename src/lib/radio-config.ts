@@ -18,18 +18,10 @@ export const RADIO_CONFIG: {
   sinDatosMs: 30_000,
   maximoMs: 5 * 60_000,
   letraFueraMs: 6_000,
-  // Ninguna espera del reproductor se queda sin fin. Una petición a la señal
-  // que no contesta en 8 s se da por colgada (al arrancar se repite una vez).
   topeSenalMs: 8_000,
-  // El endpoint de cambios mantiene abierta la petición hasta 20 s.
   topeCambiosMs: 25_000,
-  // Lo mismo el audio: si deja de llegar nada nuevo durante este tiempo, la
-  // conexión se colgó y no hay por qué seguir esperando.
   topeSinDatosMs: 8_000,
-  // Tiempo máximo para dejar el audio en el punto en vivo, aunque sigan
-  // llegando datos (una conexión muy lenta).
   topeSituarMs: 25_000,
-  // Tiempo máximo para traerse una canción entera a la memoria.
   topeDescargaMs: 4 * 60_000,
 };
 
@@ -94,10 +86,6 @@ export type Silencio = {
   mensaje?: string;
 };
 
-// "sinRespuesta": la petición no contestó a tiempo (motivo "tarda": la red se
-// colgó) o falló (motivo "red": sin cobertura, servidor inalcansable). No es lo
-// mismo que "apagada" (el servidor contestó que no hay nada al aire): aquí no
-// se sabe, así que no se cambia lo que hubiera en pantalla.
 export type EstadoSenal =
   | { tipo: "cancion"; cancion: Cancion }
   | ({ tipo: "silencio" } & Silencio)

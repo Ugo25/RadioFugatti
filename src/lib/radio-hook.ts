@@ -19,20 +19,20 @@ declare global {
   }
 }
 
-// Esperas del reproductor, en milisegundos. Un navegador no deja saltar a un
-// punto del audio hasta que tiene sus metadatos, y con una conexión lenta eso
-// tarda; el salto nunca se pide antes de ese momento. Ninguna espera está sin
-// tope: si la red se queda colgada, se corta y el botón vuelve a quedar libre.
+
+
+
+
 const MS_SALTABLE = 4_000;
-// Cuánto puede apartarse el audio del punto en vivo para darlo por bien situado.
+
 const TOLERANCIA_SEG = 3;
-// Por debajo de esto el audio se da por fino. Por encima, se salta una vez más
-// al punto en vivo, pero solo si ese trozo ya está descargado.
+
+
 const FINO_SEG = 0.5;
-// Lo que tarda el navegador en decir que no puede reproducir (si puede, el
-// play() de arriba ya lo dejó sonando).
+
+
 const MS_RECHAZO = 1_500;
-// Cuánto se le da al audio para empezar a sonar una vez situado y con sonido.
+
 const MS_ARRANQUE = 5_000;
 const {
   topeSinDatosMs: MS_SIN_DATOS,
@@ -40,8 +40,8 @@ const {
   topeDescargaMs: MS_DESCARGA,
 } = RADIO_CONFIG;
 
-// Fuente lógica de cada <audio> (la URL de la radio, aunque esté sonando desde
-// memoria) y, si la hay, la URL de memoria que hay que liberar al soltarlo.
+
+
 const fuenteDe = new WeakMap<HTMLAudioElement, string>();
 const memoriaDe = new WeakMap<HTMLAudioElement, string>();
 
@@ -67,16 +67,16 @@ function asignarFuente(
 const mismaFuente = (el: HTMLAudioElement, fuente: string) =>
   fuenteDe.get(el) === fuente;
 
-// Un silencio de WAV (sin cuadros), para abrirle la puerta del audio al
-// elemento con un toque del usuario: en el móvil el navegador solo deja sonar
-// a los elementos que ya reprodujeron algo dentro de un gesto. Es data:URI,
-// no hay nada que liberar.
+
+
+
+
 const WAV_SILENCIO =
   "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
 
 function desbloquearReproduccion(el: HTMLAudioElement, forzar = false) {
-  // Solo hace falta primar el elemento una vez. Reproducir y pausar la pista
-  // real en cada toque puede cancelar el intento de reanudarla en móviles.
+
+
   if (el.src && !forzar) return;
   el.src = WAV_SILENCIO;
   const fuente = el.src;
@@ -90,10 +90,10 @@ function desbloquearReproduccion(el: HTMLAudioElement, forzar = false) {
   } catch {}
 }
 
-// Descarga el audio entero y lo deja en memoria: desde ahí saltar siempre se
-// puede. Nunca se queda colgada: se corta si deja de llegar nada durante
-// MS_SIN_DATOS, si pasa MS_DESCARGA o si se abandona la operación. Devuelve
-// null si se cortó; si la red falló, lo deja pasar (no fue una espera larga).
+
+
+
+
 async function descargarEnMemoria(
   url: string,
   senal?: AbortSignal,
@@ -103,8 +103,8 @@ async function descargarEnMemoria(
   const alAbandonar = () => ctrl.abort();
   senal?.addEventListener("abort", alAbandonar, { once: true });
   if (senal?.aborted) ctrl.abort();
-  // Dos topes: uno que vuelve a empezar cada vez que llega algo (una conexión
-  // colgada) y otro para toda la descarga.
+
+
   let sinDatos = setTimeout(alAbandonar, MS_SIN_DATOS);
   const tope = setTimeout(alAbandonar, MS_DESCARGA);
   const liberar = () => {
@@ -112,9 +112,9 @@ async function descargarEnMemoria(
     clearTimeout(tope);
     senal?.removeEventListener("abort", alAbandonar);
   };
-  // Trae el archivo entero. Con rango desde el byte 0 la respuesta dice el
-  // tamaño total (Content-Range), que el servidor no manda en las respuestas
-  // sin rango y sirve para decir cuánto lleva.
+
+
+
   const traer = async (conRango: boolean): Promise<string | null> => {
     const res = await fetch(url, {
       signal: ctrl.signal,
@@ -138,7 +138,7 @@ async function descargarEnMemoria(
       clearTimeout(sinDatos);
       sinDatos = setTimeout(alAbandonar, MS_SIN_DATOS);
     }
-    // Un servidor que recorta los rangos entrega solo un trozo: no sirve.
+
     if (largo !== null && recibidos !== largo) return null;
     return URL.createObjectURL(
       new Blob(trozos, {
@@ -176,7 +176,7 @@ function descargadoHasta(el: HTMLAudioElement, segundo: number): boolean {
   return false;
 }
 
-// Sucesos del <audio> que dicen que le siguen llegando datos.
+
 const CON_DATOS = [
   "progress",
   "loadedmetadata",
@@ -186,22 +186,22 @@ const CON_DATOS = [
   "durationchange",
 ];
 
-// Al terminar una canción, cuánto esperar el relevo pidiendo la señal
-// (MS_ESPERA_RELEVO) y cada cuánto repetir la petición (MS_REINTENTO_RELEVO).
-// El reloj del teléfono y el del servidor no coinciden exactamente y la
-// duración anunciada puede ser unos segundos mayor que la real del audio,
-// así que el audio llega a su fin antes del relevo: en vez de re-sintonizar
-// lo que ya terminó, se espera el relevo. Si a la canción aún le quedan
-// segundos según el servidor, la espera se estira hasta el final real más
-// un colchón (MS_COLCHON_RELEVO), con un máximo absoluto (MS_TOPE_RELEVO)
-// para no quedar colgados si la señal se clava.
+
+
+
+
+
+
+
+
+
 const MS_ESPERA_RELEVO = 15_000;
 const MS_REINTENTO_RELEVO = 500;
 const MS_COLCHON_RELEVO = 2_000;
 const MS_TOPE_RELEVO = 90_000;
 const TOLERANCIA_INICIO_MS = 5_000;
-// Cuánto esperar a que la reserva de la canción siguiente termine de bajar
-// justo cuando llega el relevo.
+
+
 const MS_ESPERA_RESERVA = 2_000;
 
 type Espera = "paso" | "sin-datos" | "plazo" | "fallo" | "cortada";
@@ -252,12 +252,12 @@ function pistaSiguienteEnVivo(actual: Cancion | null): Cancion | null {
   };
 }
 
-// Cómo terminó el intento de dejar el audio en el punto en vivo:
-//   "sin-saltos": el navegador no respeta los saltos (un servidor sin rangos);
-//   "sin-datos": dejó de llegar el audio (la conexión se colgó);
-//   "plazo": siguió llegando, pero demasiado lento;
-//   "fallo": el navegador dio el audio por fallido (sin red, archivo caído);
-//   "sin-punto": la señal no dice desde cuándo suena.
+
+
+
+
+
+
 type Situado =
   | "listo"
   | "sin-saltos"
@@ -267,12 +267,12 @@ type Situado =
   | "sin-punto"
   | "cortada";
 
-// Resuelve "paso" en cuanto ocurra uno de los eventos, "fallo" si el audio
-// da error y "cortada" si se abandona la operación, y "plazo" si llega la
-// fecha límite (`limite`, en ms). Mientras el audio sigue recibiendo datos la
-// espera se mantiene; si pasa `ms` sin ninguno, se corta con "sin-datos": la
-// conexión se colgó. Con `fijo` no se reinicia: es para esperas que no
-// dependen de la red.
+
+
+
+
+
+
 function esperarA(
   el: HTMLAudioElement,
   eventos: string[],
@@ -306,10 +306,10 @@ function esperarA(
     };
 
     for (const tipo of eventos) escuchar(tipo, () => terminar("paso"));
-    // Un error del audio (sin red, archivo caído) no se espera: ya terminó.
+
     escuchar("error", () => terminar("fallo"));
     if (!fijo) {
-      // Cada dato que llega vuelve a dar `ms` de margen.
+
       for (const tipo of CON_DATOS) {
         if (eventos.includes(tipo)) continue;
         escuchar(tipo, () => {
@@ -340,9 +340,9 @@ export function useRadio(preview = false) {
   const pistaCargadaRef = useRef("");
   const transicionPendienteRef = useRef(false);
   const transicionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // La pista que suena llegó al final de su archivo: el relevo puede caer un
-  // poco después (los relojes no coinciden exactamente) y no hay que
-  // re-sintonizar lo que ya terminó.
+
+
+
   const terminadaRef = useRef(false);
   const viviendoRef = useRef(false);
   const vivirRef = useRef<() => void>(() => {});
@@ -365,11 +365,11 @@ export function useRadio(preview = false) {
   const empezoMsRef = useRef<number | null>(null);
   const duracionRef = useRef(0);
   const saltoInternoRef = useRef(0);
-  // La carga en curso y la orden de abandonarla: la última manda.
+
   const operacionRef = useRef<AbortController | null>(null);
   const cargandoRef = useRef(false);
   const posicionandoRef = useRef(false);
-  // Se enciende cuando el servidor de donde sale el audio no admite saltos.
+
   const sinSaltosRef = useRef(false);
 
   const posicionViva = useCallback((): number | null => {
@@ -413,7 +413,7 @@ export function useRadio(preview = false) {
   const conectarEventos = useCallback(
     (el: HTMLAudioElement) => {
       const alReproducir = () => {
-        // Mientras se sitúa el audio suena en silencio: todavía no está sonando.
+
         if (
           audioRef.current !== el ||
           posicionandoRef.current ||
@@ -523,14 +523,14 @@ export function useRadio(preview = false) {
     return audioRef.current;
   }, [conectarEventos]);
 
-  // La reserva de la canción siguiente, en memoria: la URL del blob y la URL
-  // lógica de la radio que le toca. Nunca un segundo <audio>: en el móvil el
-  // navegador solo deja sonar al elemento que el propio usuario desbloqueó
-  // con un toque, y cambiar de elemento a mitad de la sesión dejaba la radio
-  // muda hasta el siguiente play.
-  // La reserva de la canción siguiente: `bajando` dice si su descarga está
-  // en curso, para no volver a empezar (cada reinicio tira por la board lo
-  // bajado y compite con el audio que suena por la conexión del móvil).
+
+
+
+
+
+
+
+
   const reservaRef = useRef<{
     id: string;
     url: string;
@@ -560,15 +560,15 @@ export function useRadio(preview = false) {
   const precargar = useCallback(
     (id: string, url: string) => {
       if (!id || !url) return;
-      // Antes de que la radio haya sonado una vez, la reserva de la canción
-      // siguiente solo compite por la conexión del móvil con lo que el oyente
-      // acaba de pedir; se espera a que suene.
+
+
+
       if (!sonandoRef.current || cargandoRef.current) return;
       if (id === pistaCargadaRef.current) return;
       if (audioRef.current && mismaFuente(audioRef.current, url)) return;
-      // La reserva de esa canción ya bajó o está bajando: no se toca. Solo
-      // se reintenta si la descarga anterior terminó sin blob (falló o se
-      // cortó): el relevo la necesita completa.
+
+
+
       const actual = reservaRef.current;
       if (actual?.id === id && (actual.blob || actual.bajando)) return;
       const previa = actual;
@@ -579,9 +579,9 @@ export function useRadio(preview = false) {
       const control = new AbortController();
       const nueva = { id, url, blob: "", bajando: true, control };
       reservaRef.current = nueva;
-      // La reserva se trae por fetch y queda como blob en memoria: el mismo
-      // elemento de audio la reproduce sin una conexión nueva y sin pedir
-      // rangos al servidor.
+
+
+
       descargarEnMemoria(url, control.signal)
         .then((blob) => {
           if (reservaRef.current !== nueva) {
@@ -596,7 +596,7 @@ export function useRadio(preview = false) {
           if (reservaRef.current === nueva) {
             nueva.bajando = false;
           }
-          // Sin red para la reserva: la canción se pedirá al llegar su turno.
+
         });
     },
     [],
@@ -626,11 +626,11 @@ export function useRadio(preview = false) {
     [],
   );
 
-  // Deja el elemento sonando en el punto en vivo sin que por el camino se oiga
-  // otro trozo de la canción: lo arranca en silencio (así el navegador baja los
-  // datos, que Safari para iOS solo carga al reproducir), espera a que pueda
-  // saltar ahí, salta y comprueba en qué punto quedó. Todo ello dura como
-  // mucho MS_SITUAR.
+
+
+
+
+
   const posicionarEnVivo = useCallback(
     async (
       el: HTMLAudioElement,
@@ -647,16 +647,16 @@ export function useRadio(preview = false) {
           Math.abs(el.currentTime - vivo) <= TOLERANCIA_SEG
         );
       };
-      // Si ya está sonando ahí (p. ej. venía sonando), no hay nada que hacer.
+
       if (!el.paused && enElPunto()) return "listo";
 
       setIniciando(true);
       setAviso(TEXTOS.sintonizando);
       el.muted = true;
       const limite = Date.now() + MS_SITUAR;
-      // No se espera la respuesta del play(): en una conexión lenta tarda más que
-      // los metadatos. Solo importa si el navegador lo rechazó (y entonces no
-      // carga nada que esperar).
+
+
+
       const arranco = await Promise.race([
         el.play().then(
           () => true,
@@ -667,9 +667,9 @@ export function useRadio(preview = false) {
       if (!vigente()) return "cortada";
 
       if (el.readyState < 1) {
-        // El navegador ya dio el audio por fallido: no hay nada que esperar.
+
         if (el.error) return "fallo";
-        // Sin play() no hay red que esperar: el plazo es fijo.
+
         const espera = await esperarA(
           el,
           ["loadedmetadata"],
@@ -685,20 +685,20 @@ export function useRadio(preview = false) {
         }
       }
 
-      // Salta al punto en vivo y mira en qué punto quedó. Hasta tres vueltas.
-      // Traerse ese trozo del audio tarda en una conexión lenta y la canción
-      // siguió corriendo mientras tanto: como ya está descargado, un salto más
-      // lo afina sin volver a esperar a la red. Si el navegador no respeta el
-      // salto, la vuelta siguiente lo repite.
+
+
+
+
+
       for (let intento = 0; intento < 3; intento++) {
         if (!vigente()) return "cortada";
         const vivo = posicionViva();
         if (vivo === null) return "sin-punto";
         const retraso = vivo - el.currentTime;
         if (Math.abs(retraso) <= TOLERANCIA_SEG) {
-          // El salto fino solo con ese trozo ya descargado: traerlo de la red
-          // tardaría lo mismo que el retraso que se quiere corregir, y un
-          // servidor que no admite rangos no dejaría hacerlo.
+
+
+
           if (
             retraso <= FINO_SEG ||
             !saltableHasta(el, vivo) ||
@@ -707,9 +707,9 @@ export function useRadio(preview = false) {
             return "listo";
           }
         } else if (intento === 0) {
-          // Un servidor que no admite rangos nunca va a dejar saltar; el
-          // margen es para el caso de que todavía esté llegando lo primero del
-          // audio. Se espera una sola vez, antes del primer salto.
+
+
+
           let resto = MS_SALTABLE;
           while (resto > 0 && !saltableHasta(el, posicionViva() ?? 0)) {
             const empieza = Date.now();
@@ -726,9 +726,9 @@ export function useRadio(preview = false) {
           }
         }
         const destino = posicionViva() ?? 0;
-        // Un navegador que no puede saltar resuelve en el acto y queda donde
-        // estaba; uno que sí puede tarda lo que tarde en traerse ese trozo,
-        // mientras siga llegando.
+
+
+
         const salto = esperarA(
           el,
           ["seeked"],
@@ -751,18 +751,18 @@ export function useRadio(preview = false) {
     [moverA, posicionViva],
   );
 
-  // Deja sonando la canción `url` (identificador `id`) en el punto en vivo. Es
-  // el único camino por el que arranca o se corrige el audio.
+
+
   const sonarBiblioteca = useCallback(
     async (url: string, id = "") => {
-      // La última orden manda: la anterior, si seguía viva, se abandona.
+
       const control = new AbortController();
       operacionRef.current?.abort();
       operacionRef.current = control;
       const vigente = () =>
         !control.signal.aborted && !pausaDeseadaRef.current;
       cargandoRef.current = true;
-      // Mientras se descarga una canción entera, se dice cuánto lleva.
+
       const alProgresar = (recibidos: number, total: number | null) => {
         if (!vigente()) return;
         const porcentaje =
@@ -787,17 +787,9 @@ export function useRadio(preview = false) {
       };
 
       try {
-        // Un único <audio> para toda la sesión: el que el oyente desbloqueó
-        // con su toque. Cambiar de elemento a mitad de sesión dejaba la radio
-        // muda en el móvil hasta el siguiente play.
         const el = obtenerAudio();
         const reconectarFuente = reconectarFuenteRef.current;
 
-        // Si la canción siguiente ya venía reservada en memoria, se usa tal
-        // cual: mismo elemento, sin conexión nueva. Si la reserva sigue
-        // bajando, se espera un poco: al relevo le vale más un momento de
-        // espera que volver a pedir la canción desde cero. Pasado ese rato,
-        // se cancela para no competir con la carga normal del audio.
         const reserva = reservaRef.current;
         if (reserva && reserva.id === id && !reserva.blob && reserva.bajando) {
           for (let i = 0; i < MS_ESPERA_RESERVA / 100; i++) {
@@ -851,17 +843,12 @@ export function useRadio(preview = false) {
           situado = await situar(el);
         }
 
-        // Si esta primera carga no pudo situarse, se intenta con el archivo en
-        // memoria. Al resincronizar una fuente ya abierta no se baja la canción
-        // entera solo porque el salto agotó su plazo.
         if (
           (situado === "sin-saltos" ||
             situado === "fallo" ||
             (situado === "sin-datos" && !reutilizandoFuente)) &&
           !memoriaDe.get(el)
         ) {
-          // Solo un servidor sin saltos obliga a seguir en memoria el resto de
-          // la sesión; una conexión colgada no.
           if (situado === "sin-saltos") {
             console.warn(
               "[radio] el audio no admite saltos; se reproduce desde memoria:",
@@ -884,12 +871,8 @@ export function useRadio(preview = false) {
           }
         }
 
-        // Otra orden se hizo cargo de este elemento: esta no lo toca.
         if (operacionRef.current !== control) return;
         el.muted = false;
-        // Pausaron mientras cargaba (el oyente, o el silencio de la radio):
-        // no hay nada que avisar. Si todavía no llegó nada, se suelta la
-        // fuente: la próxima vez se pide con una conexión nueva.
         if (pausaDeseadaRef.current || cortadaPorSilencioRef.current) {
           if (!el.paused) el.pause();
           if (pausaDeseadaRef.current && el.readyState < 1) soltarElemento(el);
@@ -899,8 +882,6 @@ export function useRadio(preview = false) {
           if (!el.paused) el.pause();
           sonandoRef.current = false;
           setSonando(false);
-          // Un audio que se quedó esperando una conexión colgada, o que falló,
-          // no vale para el siguiente intento: se suelta su fuente.
           if (situado === "sin-datos" || situado === "fallo")
             soltarElemento(el);
           setAviso(
@@ -910,8 +891,6 @@ export function useRadio(preview = false) {
           );
           return;
         }
-        // El último play() tampoco se espera sin límite: si en MS_ARRANQUE no
-        // ha empezado a sonar, la conexión volvió a colgarse.
         const arranco = await Promise.race([
           el.play().then(
             () => true,
@@ -951,9 +930,6 @@ export function useRadio(preview = false) {
     ],
   );
 
-  // Arranca la radio: pide la señal y deja sonar la canción al aire. Es un
-  // solo orden de principio a fin, así que un toque en el botón la corta lo
-  // mismo mientras pide la señal que mientras carga el audio.
   const vivir = useCallback(async () => {
     if (viviendoRef.current) {
       if (terminadaRef.current) transicionPendienteRef.current = true;
@@ -965,8 +941,6 @@ export function useRadio(preview = false) {
     operacionRef.current = control;
     cargandoRef.current = true;
     setIniciando(true);
-    // Mientras se espera el relevo de una canción que ya terminó, el aviso de
-    // sintonizando no aporta: la radio acaba de sonar y en un instante sigue.
     if (!terminadaRef.current) setAviso(TEXTOS.conectando);
     try {
       const mismaVuelta = (pista: Cancion) =>
@@ -1016,20 +990,11 @@ export function useRadio(preview = false) {
         if (control.signal.aborted) return;
         resultado = await pedirSenal(control.signal);
       }
-      // La canción que ya terminó puede seguir al aire un rato: el reloj del
-      // teléfono y el del servidor no coinciden exactamente y, sobre todo, la
-      // duración que anuncia el servidor (medida del archivo) puede ser unos
-      // segundos mayor que lo que el audio realmente dura al reproducirlo.
-      // Re-sintonizarla sería repetir su último segundo, volver a terminar y
-      // volver a intentar: mientras el servidor diga que la pista sigue al
-      // aire, se espera su relevo pidiendo la señal cada medio segundo.
       const alTermino =
         resultado.tipo === "cancion" &&
         mismaVuelta(resultado.cancion) &&
         terminadaRef.current;
       if (alTermino && !control.signal.aborted) {
-        // Techo por si el servidor nunca cambia (la señal quedó clavada en
-        // una canción que ya terminó): no puede ser una espera eterna.
         const topeAbsolutoMs = Date.now() + MS_TOPE_RELEVO;
         let finalMs = Math.min(
           Date.now() + MS_ESPERA_RELEVO,
@@ -1044,9 +1009,6 @@ export function useRadio(preview = false) {
         ) {
           await new Promise((r) => setTimeout(r, MS_REINTENTO_RELEVO));
           resultado = await pedirSenal(control.signal);
-          // La señal sigue diciendo que la pista actual no ha terminado (le
-          // quedan segundos según su reloj): el techo se estira hasta lo
-          // que falta de la canción, sin pasarse del máximo absoluto.
           if (
             resultado.tipo === "cancion" &&
             mismaVuelta(resultado.cancion) &&
@@ -1064,8 +1026,6 @@ export function useRadio(preview = false) {
               if (nuevoTope > finalMs) finalMs = nuevoTope;
             }
           }
-          // Sin respuestas seguidas: se suelta el bucle rápido para que el
-          // flujo normal muestre el aviso de red y reintentar con calma.
           if (resultado.tipo === "sinRespuesta") {
             if (++reintentos >= 3) break;
           } else {
@@ -1083,8 +1043,6 @@ export function useRadio(preview = false) {
         setAviso(TEXTOS.tarda);
         return;
       }
-      // Una conexión que se colgó (o falló) una vez no suele hacerlo dos veces
-      // (la segunda petición va por otra conexión): un reintento.
       if (resultado.tipo === "sinRespuesta" && !control.signal.aborted) {
         resultado = await pedirSenal(control.signal);
       }
@@ -1111,11 +1069,6 @@ export function useRadio(preview = false) {
       fijarPista(alAire.empezoISO, alAire.duracionSeg);
 
       setCancion(alAire);
-      // Primero suena la canción que llega y después se reserva la siguiente:
-      // al revés, precargar revocaba el blob de esta misma canción (su
-      // reserva era de antes) y el audio terminaba pidiéndola por red.
-      // El punto en vivo lo calcula el reproductor justo al saltar, no aquí:
-      // cargar el audio puede tardar y la canción no espera.
       await sonarBiblioteca(alAire.audioUrl, alAire.id);
       if (alAire.siguienteId && alAire.siguienteUrl) {
         precargar(alAire.siguienteId, alAire.siguienteUrl);
@@ -1126,7 +1079,6 @@ export function useRadio(preview = false) {
       const repetirTransicion = transicionPendienteRef.current;
       transicionPendienteRef.current = false;
       viviendoRef.current = false;
-      // Si el audio siguió con otra orden, esa es la que cierra la carga.
       if (operacionRef.current === control) {
         cargandoRef.current = false;
         setIniciando(false);
@@ -1149,10 +1101,6 @@ export function useRadio(preview = false) {
       localStorage.removeItem("fugatti-toque-temprano");
     } catch {}
     if (preview) return;
-    // El toque desbloquea el audio antes de pedir la señal: en el móvil el
-    // navegador solo deja sonar al elemento que reprodujo algo dentro del
-    // gesto, y el play() de más tarde (con la red ya contestada) cuenta como
-    // automático si no se abrió la puerta aquí.
     const audio = obtenerAudio();
     desbloquearReproduccion(audio, reconectarFuenteRef.current);
     if (cargandoRef.current) {
@@ -1167,7 +1115,6 @@ export function useRadio(preview = false) {
         if (!viviendoRef.current) void vivir();
         return;
       }
-      // Mientras pide la señal, carga o sintoniza, el botón corta la espera.
       pausaDeseadaRef.current = true;
       operacionRef.current?.abort();
       audio.pause();
@@ -1212,7 +1159,6 @@ export function useRadio(preview = false) {
       const resultado = await pedirSenal();
       if (!vivo || consulta !== numeroConsulta) return;
       if (resultado.tipo === "sinRespuesta") {
-        // La red no contestó: no se cambia nada y se vuelve a pedir en 5 s.
         programar(5_000);
         return;
       }
@@ -1317,7 +1263,6 @@ export function useRadio(preview = false) {
 
     const paso = async () => {
       while (vivo) {
-        // También con tope: una red colgada aquí no detiene el seguimiento.
         const pedido = await conTope(
           RADIO_CONFIG.topeCambiosMs,
           undefined,
@@ -1335,8 +1280,8 @@ export function useRadio(preview = false) {
         );
         if (!vivo) return;
         const datos = pedido.estado === "ok" ? pedido.valor : null;
-        // Sin respuesta (colgada, cortada o sin red) o sin datos: se repite
-        // en 5 s.
+
+
         if (!datos) {
           await dormir(5_000);
           continue;
@@ -1426,8 +1371,8 @@ export function useRadio(preview = false) {
           fijarPista(senal.empezoISO, senal.duracionSeg);
           const objetivoMs = Date.now() - new Date(senal.empezoISO).getTime();
 
-          // Si el audio se fue del punto en vivo, se vuelve a situar por el mismo
-          // camino del arranque (en silencio, comprobando que el salto surte efecto).
+
+
           if (Math.abs(el.currentTime * 1000 - objetivoMs) > 8_000) {
             await sonarBiblioteca(fuenteDe.get(el) ?? senal.audioUrl, senal.id);
           }
@@ -1482,9 +1427,9 @@ export function useRadio(preview = false) {
     };
   }, [soltarElemento, soltarReserva]);
 
-  // Toques dados antes de que la página terminara de despertar: el guion del
-  // layout los dejó anotados y aquí se recogen como si el botón se acabara de
-  // pisar. Solo vale un toque reciente.
+
+
+
   useEffect(() => {
     let crudo: string | null = null;
     try {
@@ -1505,8 +1450,8 @@ export function useRadio(preview = false) {
     }
     if (cargandoRef.current || sonandoRef.current || pausaDeseadaRef.current)
       return;
-    // El toque que anotó el guion del layout también abre la puerta del
-    // audio, como haría un toque directo al botón ya hidratado.
+
+
     desbloquearReproduccion(obtenerAudio());
     vivirRef.current();
   }, []);

@@ -32,8 +32,6 @@ const MAX_ENTRADAS = 10_000;
 export function parteBytes(): number {
   const mb = Number(process.env.RESPALDO_CANCIONES_PARTE_MB);
   if (!Number.isFinite(mb) || mb < 60) {
-    // Detrás de Cloudflare las partes tienen que poder volver a subirse por
-    // HTTP: se quedan debajo del tope de subida del túnel (~100 MB).
     return detrasDeCloudflare() ? TOPE_SUBIDA_CLOUDFLARE : 500 * 1024 * 1024;
   }
   return Math.min(mb, 512 * 1024) * 1024 * 1024;
@@ -45,8 +43,6 @@ export function respaldoMaxBytes(): number {
   return Math.min(mb, 1024 * 1024) * 1024 * 1024;
 }
 
-// Cloudflare corta cualquier subida (POST) de más de ~100 MB en los planes
-// Free/Pro: si la radio corre detrás del túnel, el tope de subida queda debajo.
 const TOPE_SUBIDA_CLOUDFLARE = 95 * 1024 * 1024;
 
 export function detrasDeCloudflare(): boolean {
@@ -185,7 +181,6 @@ async function asegurarHuellas(
       huellas.set(cancion.archivo, huella);
       faltantes.push({ archivo: cancion.archivo, huella });
     } catch {
-      /* sin archivo legible: esa canción se omite al exportar */
     }
   }
   if (faltantes.length) {
@@ -496,7 +491,6 @@ export async function importarRespaldoCanciones(
 
         const ruta = path.join(carpeta, `${secuencia++}-${base}`);
         const escritor = fs.createWriteStream(ruta);
-        // Sin esto, un disco lleno durante el desempaquetado tumba el proceso.
         escritor.on("error", (errorEscritura: Error) =>
           fallar(
             new Error(
@@ -723,7 +717,6 @@ export async function importarRespaldoCanciones(
     try {
       fs.rmSync(carpeta, { recursive: true, force: true });
     } catch {
-      /* nada */
     }
   }
 }

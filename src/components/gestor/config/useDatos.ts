@@ -218,8 +218,6 @@ export function useRespaldoCanciones(sub: string) {
     if (sub !== "datos") setAvisoCanciones(null);
   }, [sub]);
 
-  // La info trae los topes (partes y subida): se necesita en cuanto entras
-  // a la pestaña para poder avisar antes de una subida que se va a cortar.
   useEffect(() => {
     if (sub === "datos") void cargarInfoCanciones();
   }, [sub]);
@@ -248,8 +246,6 @@ export function useRespaldoCanciones(sub: string) {
   };
 
   const importarCanciones = (archivo: File) => {
-    // Detrás de Cloudflare el túnel corta las subidas grandes a medio camino:
-    // mejor avisar antes de empezar que dejar la barra congelada sin explicación.
     if (
       infoCanciones?.detrasDeProxy &&
       infoCanciones.subidaMaxMB &&

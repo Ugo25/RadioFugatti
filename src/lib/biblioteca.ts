@@ -12,8 +12,6 @@ import { consultaTodas, ejecutar, conexion, consultaUnica } from "./db";
 
 export const DIR_BIBLIOTECA = path.join(process.cwd(), "media", "biblioteca");
 const DIR_PORTADAS = path.join(DIR_BIBLIOTECA, "portadas");
-// Mientras una subida se convierte, vive aquí: al terminar, en la biblioteca
-// solo entra el MP3 resultante (o el original si la conversión falló).
 const DIR_TMP_CONVERSION = path.join(process.cwd(), "media", "tmp");
 
 function moverArchivo(origen: string, destino: string): void {
@@ -395,9 +393,6 @@ export async function agregarArchivo(
 
     const id = `b-${Date.now().toString(36)}-${crypto.randomBytes(3).toString("hex")}`;
 
-    // El archivo subido se trabaja en media/tmp: se leen sus etiquetas y su
-    // portada, y se convierte a MP3 CBR sin portada incrustada. En la
-    // biblioteca solo entra el resultado (o el original si ffmpeg falla).
     fs.mkdirSync(DIR_TMP_CONVERSION, { recursive: true });
     const tmpEntrada = path.join(DIR_TMP_CONVERSION, `${id}-entrada${ext}`);
     const tmpSalida = path.join(DIR_TMP_CONVERSION, `${id}-salida.mp3`);
@@ -466,8 +461,6 @@ export async function agregarArchivo(
       fs.rmSync(tmpSalida, { force: true });
     }
 
-    // La huella es la del archivo que queda guardado: los respaldos la
-    // comprueban contra el contenido real del archivo.
     const huella = crypto
       .createHash("sha256")
       .update(datosFinales)
@@ -766,7 +759,6 @@ export async function pistasSenalBiblioteca(): Promise<PistaSenal[]> {
       portada: c.portada,
       duracionMs: c.duracionMs || c.duracionSeg * 1000,
       origen: "biblioteca",
-      // `plano=1`: el audio sin la etiqueta ID3v2 inicial (ver la ruta del audio).
       audioUrl: `/api/biblioteca/audio/${c.archivo}?plano=1`,
     };
     return pista;

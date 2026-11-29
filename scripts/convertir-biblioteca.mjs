@@ -1,16 +1,3 @@
-// Convierte las canciones que YA están en la biblioteca a MP3 CBR 160 kbps
-// (el mismo formato que ahora aplica la web al subir).
-//
-//   1. Detén la radio (npm start / pm2 stop ...).
-//   2. node scripts/convertir-biblioteca.mjs --probar    (solo muestra qué haría)
-//   3. node scripts/convertir-biblioteca.mjs             (convierte)
-//   4. Arranca la radio otra vez.
-//
-// - Los archivos originales NO se borran: se mueven a media/biblioteca-originales/
-//   (bórralos cuando compruebes que todo suena bien).
-// - Es repetible: las canciones ya convertidas se registran y se saltan.
-// - Se conservan título/artista/álbum y las portadas ya extraídas; solo se
-//   quita la portada incrustada dentro del MP3.
 import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -161,7 +148,6 @@ for (const [i, f] of pendientes.entries()) {
   const tamano = datos.length;
 
   try {
-    // 1) el original se aparta; 2) entra el convertido; 3) se actualiza la base
     mover(rutaVieja, path.join(dirOriginales, f.archivo));
     mover(tmpSalida, rutaNueva);
     actualizar.run(archivoNuevo, tamano, duracionSeg, duracionMs, huella, f.id);

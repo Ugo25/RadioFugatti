@@ -176,8 +176,6 @@ export function logoActual(datos: FestivalDatos = leerFestival()): string {
 export function leerFestival(): FestivalDatos {
   const config = leerConfig();
   const guardado = sanearFestival(config.festival);
-  // Los nombres guardados venían con el prefijo de la marca («Radio…»):
-  // la marca ya está en el logo; el nombre queda limpio.
   const normalizarNombre = (nombre: unknown): string => {
     if (typeof nombre !== "string") return FESTIVAL_DEFECTO.nombre;
     return (

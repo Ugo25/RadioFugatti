@@ -5,12 +5,6 @@ import { Toaster } from "@/components/ui/toaster";
 import { eventoActivo, leerFestival, logoActual } from "@/lib/festival-datos";
 export const dynamic = "force-dynamic";
 
-// Nace con el HTML de la página, antes de que exista cualquier componente: un
-// móvil lento tarda varios segundos en hidratar el reproductor y los toques
-// dados antes de ese momento se perdían (el botón no escuchaba todavía). Este
-// guion los anota en cuanto pasan; el reproductor los recoge al montar y
-// arranca solo. También reanuda el AudioContext de la página dentro del gesto,
-// que es la única forma de que iOS lo deje sonar más tarde.
 const TOQUE_TEMPRANO = `(function(){
   try {
     var CLAVE = "fugatti-toque-temprano";

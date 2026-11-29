@@ -37,9 +37,6 @@ export async function GET() {
 
     const { pista, transcurridoMs, indice } = aire;
 
-    // La misma hora para las dos fechas: con `servidorISO` el oyente pasa
-    // `empezoISO` a su propio reloj y el punto en vivo no depende de que los
-    // dos relojes coincidan.
     const ahora = Date.now();
 
     const siguiente = senal.pistas.length

@@ -595,8 +595,6 @@ export async function todosArchivosMultipart(
               rechazado = true;
               break;
             }
-            // El nombre que el navegador mandó para el archivo: sin él, una
-            // canción sin etiquetas queda titulada como el archivo temporal.
             const nombreOriginal =
               /filename="((?:[^"\\]|\\.)*)"/i.exec(cabeceras)?.[1] ?? "";
             const rutaTemp = nuevaTemporal();
