@@ -1170,6 +1170,11 @@ export function useRadio(preview = false) {
 
     const consultar = async () => {
       const consulta = ++numeroConsulta;
+      const operacionAlConsultar = operacionRef.current;
+      const cargandoAlConsultar =
+        viviendoRef.current || cargandoRef.current;
+      const pistaAlConsultar = pistaCargadaRef.current;
+      const inicioAlConsultar = empezoMsRef.current;
       const resultado = await pedirSenal();
       if (!vivo || consulta !== numeroConsulta) return;
       if (resultado.tipo === "sinRespuesta") {
@@ -1180,6 +1185,17 @@ export function useRadio(preview = false) {
         cortarPorSilencio(resultado);
 
         programar(15_000);
+        return;
+      }
+      if (
+        cargandoAlConsultar ||
+        viviendoRef.current ||
+        cargandoRef.current ||
+        operacionAlConsultar !== operacionRef.current ||
+        pistaAlConsultar !== pistaCargadaRef.current ||
+        inicioAlConsultar !== empezoMsRef.current
+      ) {
+        programar(5_000);
         return;
       }
       setSilencio(null);
@@ -1428,6 +1444,7 @@ export function useRadio(preview = false) {
 
   useEffect(() => {
     if (!conectada || !cancion?.id) return;
+    if (viviendoRef.current || cargandoRef.current) return;
     if (
       !pistaCargadaRef.current ||
       pausaDeseadaRef.current ||
