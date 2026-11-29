@@ -2,7 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { RADIO_CONFIG, TEXTOS, apiConectada, type Cancion, type Silencio } from "./radio-config";
+import {
+  RADIO_CONFIG,
+  TEXTOS,
+  apiConectada,
+  type Cancion,
+  type EstadoSenal,
+  type Silencio,
+} from "./radio-config";
 import { conTope, pedirSenal } from "./radio-senal";
 import { invalidarLetras } from "./radio-letras";
 
@@ -320,13 +327,16 @@ export function useRadio(preview = false) {
   const viviendoRef = useRef(false);
   const vivirRef = useRef<() => void>(() => {});
   const cancionRef = useRef<Cancion | null>(null);
+  const senalRecibidaMsRef = useRef<number | null>(null);
   const setCancion = useCallback((nueva: Cancion | null) => {
     cancionRef.current = nueva;
+    senalRecibidaMsRef.current = nueva ? Date.now() : null;
     setCancionEstado(nueva);
   }, []);
 
   const despertarRef = useRef<() => void>(() => {});
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const desconectarAudioRef = useRef<(() => void) | null>(null);
   const cortadaPorSilencioRef = useRef(false);
 
   const empezoMsRef = useRef<number | null>(null);
@@ -378,7 +388,7 @@ export function useRadio(preview = false) {
 
   const conectarEventos = useCallback(
     (el: HTMLAudioElement) => {
-      el.addEventListener("play", () => {
+      const alReproducir = () => {
         // Mientras se sitúa el audio suena en silencio: todavía no está sonando.
         if (
           audioRef.current !== el ||
@@ -388,15 +398,15 @@ export function useRadio(preview = false) {
           return;
         }
         marcarSonando();
-      });
-      el.addEventListener("pause", () => {
+      };
+      const alPausar = () => {
         if (audioRef.current !== el) return;
         if (sonandoRef.current) {
           sonandoRef.current = false;
           setSonando(false);
         }
-      });
-      el.addEventListener("ended", () => {
+      };
+      const alTerminar = () => {
         if (
           audioRef.current !== el ||
           posicionandoRef.current ||
@@ -409,15 +419,26 @@ export function useRadio(preview = false) {
         setSonando(false);
         terminadaRef.current = true;
         vivirRef.current();
-      });
-
-      el.addEventListener("seeking", () => {
+      };
+      const alBuscar = () => {
         if (audioRef.current !== el || posicionandoRef.current) return;
         if (Date.now() - saltoInternoRef.current < 500) return;
         const vivo = posicionViva();
         if (vivo === null) return;
         if (Math.abs(el.currentTime - vivo) > 2.5) moverA(el, vivo);
-      });
+      };
+
+      el.addEventListener("play", alReproducir);
+      el.addEventListener("pause", alPausar);
+      el.addEventListener("ended", alTerminar);
+      el.addEventListener("seeking", alBuscar);
+
+      return () => {
+        el.removeEventListener("play", alReproducir);
+        el.removeEventListener("pause", alPausar);
+        el.removeEventListener("ended", alTerminar);
+        el.removeEventListener("seeking", alBuscar);
+      };
     },
     [marcarSonando, moverA, posicionViva],
   );
@@ -426,22 +447,24 @@ export function useRadio(preview = false) {
     if (!audioRef.current) {
       const el = window.__fugattiRadioAudio ?? new Audio();
       el.preload = "auto";
-      conectarEventos(el);
       audioRef.current = el;
+    }
+    if (!desconectarAudioRef.current) {
+      desconectarAudioRef.current = conectarEventos(audioRef.current);
+    }
 
-      if (typeof navigator !== "undefined" && "mediaSession" in navigator) {
-        const acciones: MediaSessionAction[] = [
-          "seekbackward",
-          "seekforward",
-          "seekto",
-          "previoustrack",
-          "nexttrack",
-        ];
-        for (const accion of acciones) {
-          try {
-            navigator.mediaSession.setActionHandler(accion, () => {});
-          } catch {}
-        }
+    if (typeof navigator !== "undefined" && "mediaSession" in navigator) {
+      const acciones: MediaSessionAction[] = [
+        "seekbackward",
+        "seekforward",
+        "seekto",
+        "previoustrack",
+        "nexttrack",
+      ];
+      for (const accion of acciones) {
+        try {
+          navigator.mediaSession.setActionHandler(accion, () => {});
+        } catch {}
       }
     }
     return audioRef.current;
@@ -460,6 +483,7 @@ export function useRadio(preview = false) {
     url: string;
     blob: string;
     bajando: boolean;
+    control: AbortController | null;
   } | null>(null);
 
   const soltarElemento = useCallback((el: HTMLAudioElement) => {
@@ -475,7 +499,8 @@ export function useRadio(preview = false) {
   const soltarReserva = useCallback(() => {
     const reserva = reservaRef.current;
     if (!reserva) return;
-    URL.revokeObjectURL(reserva.blob);
+    reserva.control?.abort();
+    if (reserva.blob) URL.revokeObjectURL(reserva.blob);
     reservaRef.current = null;
   }, []);
 
@@ -494,24 +519,30 @@ export function useRadio(preview = false) {
       const actual = reservaRef.current;
       if (actual?.id === id && (actual.blob || actual.bajando)) return;
       const previa = actual;
-      if (previa) URL.revokeObjectURL(previa.blob);
-      reservaRef.current = { id, url, blob: "", bajando: true };
+      if (previa) {
+        previa.control?.abort();
+        if (previa.blob) URL.revokeObjectURL(previa.blob);
+      }
+      const control = new AbortController();
+      const nueva = { id, url, blob: "", bajando: true, control };
+      reservaRef.current = nueva;
       // La reserva se trae por fetch y queda como blob en memoria: el mismo
       // elemento de audio la reproduce sin una conexión nueva y sin pedir
       // rangos al servidor.
-      descargarEnMemoria(url)
+      descargarEnMemoria(url, control.signal)
         .then((blob) => {
-          const reserva = reservaRef.current;
-          if (reserva?.id === id) reserva.bajando = false;
-          if (!blob || reserva?.id !== id) {
+          if (reservaRef.current !== nueva) {
             if (blob) URL.revokeObjectURL(blob);
             return;
           }
-          reserva.blob = blob;
+          nueva.bajando = false;
+          if (!blob) return;
+          nueva.blob = blob;
         })
         .catch(() => {
-          const reserva = reservaRef.current;
-          if (reserva?.id === id) reserva.bajando = false;
+          if (reservaRef.current === nueva) {
+            nueva.bajando = false;
+          }
           // Sin red para la reserva: la canción se pedirá al llegar su turno.
         });
     },
@@ -709,8 +740,7 @@ export function useRadio(preview = false) {
         // cual: mismo elemento, sin conexión nueva. Si la reserva sigue
         // bajando, se espera un poco: al relevo le vale más un momento de
         // espera que volver a pedir la canción desde cero. Pasado ese rato,
-        // la descarga huérfana se corta (su señal de abortión ya murió con
-        // la orden anterior) para no seguir compitiendo con el audio.
+        // se cancela para no competir con la carga normal del audio.
         const reserva = reservaRef.current;
         if (reserva && reserva.id === id && !reserva.blob && reserva.bajando) {
           for (let i = 0; i < MS_ESPERA_RESERVA / 100; i++) {
@@ -720,8 +750,7 @@ export function useRadio(preview = false) {
             await new Promise((r) => setTimeout(r, 100));
           }
           if (reservaRef.current === reserva && !reserva.blob) {
-            reserva.bajando = false;
-            reservaRef.current = null;
+            soltarReserva();
           }
         }
         const lista = reservaRef.current;
@@ -828,7 +857,13 @@ export function useRadio(preview = false) {
         }
       }
     },
-    [obtenerAudio, marcarSonando, posicionarEnVivo, soltarElemento],
+    [
+      obtenerAudio,
+      marcarSonando,
+      posicionarEnVivo,
+      soltarElemento,
+      soltarReserva,
+    ],
   );
 
   // Arranca la radio: pide la señal y deja sonar la canción al aire. Es un
@@ -844,7 +879,7 @@ export function useRadio(preview = false) {
     setIniciando(true);
     // Mientras se espera el relevo de una canción que ya terminó, el aviso de
     // sintonizando no aporta: la radio acaba de sonar y en un instante sigue.
-    if (!terminadaRef.current) setAviso(TEXTOS.sintonizando);
+    if (!terminadaRef.current) setAviso(TEXTOS.conectando);
     try {
       const mismaVuelta = (pista: Cancion) =>
         mismaReproduccion(
@@ -852,7 +887,31 @@ export function useRadio(preview = false) {
           pistaCargadaRef.current,
           empezoMsRef.current,
         );
-      let resultado = await pedirSenal(control.signal);
+      const actual = cancionRef.current;
+      const recibidaMs = senalRecibidaMsRef.current;
+      const ahoraMs = Date.now();
+      const inicioMs = actual?.empezoISO
+        ? Date.parse(actual.empezoISO)
+        : NaN;
+      const restanteMs =
+        Number.isFinite(inicioMs) && actual?.duracionSeg
+          ? inicioMs + actual.duracionSeg * 1000 - ahoraMs
+          : 0;
+      const edadSenalMs =
+        recibidaMs === null ? Number.POSITIVE_INFINITY : ahoraMs - recibidaMs;
+      const senalEnCache = Boolean(
+        actual?.audioUrl &&
+        edadSenalMs >= 0 &&
+        edadSenalMs <= 5_000 &&
+        restanteMs > 15_000 &&
+        !terminadaRef.current,
+      );
+      let resultado: EstadoSenal;
+      if (senalEnCache && actual) {
+        resultado = { tipo: "cancion", cancion: actual };
+      } else {
+        resultado = await pedirSenal(control.signal);
+      }
       for (let intento = 0; intento < 2; intento++) {
         if (
           control.signal.aborted ||
@@ -982,6 +1041,9 @@ export function useRadio(preview = false) {
   vivirRef.current = () => void vivir();
 
   const alternar = useCallback(() => {
+    try {
+      localStorage.removeItem("fugatti-toque-temprano");
+    } catch {}
     if (preview) return;
     // El toque desbloquea el audio antes de pedir la señal: en el móvil el
     // navegador solo deja sonar al elemento que reprodujo algo dentro del
@@ -1263,6 +1325,8 @@ export function useRadio(preview = false) {
   useEffect(() => {
     return () => {
       operacionRef.current?.abort();
+      desconectarAudioRef.current?.();
+      desconectarAudioRef.current = null;
       if (audioRef.current) soltarElemento(audioRef.current);
       soltarReserva();
     };
@@ -1272,7 +1336,6 @@ export function useRadio(preview = false) {
   // layout los dejó anotados y aquí se recogen como si el botón se acabara de
   // pisar. Solo vale un toque reciente.
   useEffect(() => {
-    if (preview) return;
     let crudo: string | null = null;
     try {
       crudo = localStorage.getItem("fugatti-toque-temprano");
@@ -1281,7 +1344,15 @@ export function useRadio(preview = false) {
       crudo = null;
     }
     const t = crudo === null ? NaN : Number(crudo);
-    if (!Number.isFinite(t) || Date.now() - t > 15_000) return;
+    const edad = Date.now() - t;
+    if (
+      preview ||
+      !Number.isFinite(t) ||
+      edad < 0 ||
+      edad > 15_000
+    ) {
+      return;
+    }
     if (cargandoRef.current || sonandoRef.current || pausaDeseadaRef.current)
       return;
     // El toque que anotó el guion del layout también abre la puerta del

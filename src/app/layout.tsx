@@ -49,7 +49,7 @@ const TOQUE_TEMPRANO = `(function(){
     };
     var dentro = function (nodo) {
       for (; nodo && nodo !== document; nodo = nodo.parentElement) {
-        if (nodo.classList && (nodo.classList.contains("fugatti-cta") || nodo.classList.contains("fugatti-tarjeta"))) return true;
+        if (nodo.classList && nodo.classList.contains("fugatti-cta")) return true;
       }
       return false;
     };

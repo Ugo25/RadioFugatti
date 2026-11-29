@@ -63,6 +63,7 @@ export const TEXTOS = {
   letraInstrumental: "Instrumental — esta canción no tiene letra, solo música.",
 
   esperaPrimerToque: "Toca ▶ y la radio suena al minuto en vivo.",
+  conectando: "Conectando con la señal…",
   sintonizando: "Sintonizando el punto en vivo…",
   vistaPrevia:
     "Vista previa del panel: la señal no suena aquí ni se cuenta tu visita.",
