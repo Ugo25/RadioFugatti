@@ -1291,6 +1291,10 @@ export function useRadio(preview = false) {
         reconectarFuenteRef.current = true;
         if (cargandoRef.current) operacionRef.current?.abort();
         sonandoRef.current = false;
+        terminadaRef.current = false;
+        transicionPendienteRef.current = false;
+        if (transicionTimerRef.current) clearTimeout(transicionTimerRef.current);
+        transicionTimerRef.current = null;
         setSonando(false);
         setAviso(TEXTOS.tarda);
       }

@@ -71,6 +71,10 @@ shell.
   5,2 MB quedó en 4,3 MB), arranca igual en todos los navegadores y, al no
   llevar la portada incrustada, el reproductor tiene los metadatos con el
   primer bloque que descarga.
+- **Al volver a la página después de dejarla en segundo plano**, el
+  reproductor descarta el estado de fin que pudo quedar obsoleto y vuelve a
+  sincronizar la pista actual antes de reanudar, en vez de saltar
+  prematuramente a la siguiente.
 - **`scripts/convertir-biblioteca.mjs`** convierte las canciones que ya
   estaban guardadas al mismo formato: aparta los originales en
   `media/biblioteca-originales/`, es repetible y se puede probar antes con
