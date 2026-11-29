@@ -964,6 +964,18 @@ export function useRadio(preview = false) {
       const siguienteAlTermino = terminadaRef.current
         ? pistaSiguienteEnVivo(actual)
         : null;
+      const mantenerPistaActual = Boolean(
+        actual?.audioUrl &&
+          pistaCargadaRef.current &&
+          !pausaDeseadaRef.current &&
+          !terminadaRef.current &&
+          !reconectarFuenteRef.current &&
+          mismaReproduccion(
+            actual,
+            pistaCargadaRef.current,
+            empezoMsRef.current,
+          ),
+      );
       const senalEnCache = Boolean(
         actual?.audioUrl &&
         edadSenalMs >= 0 &&
@@ -972,7 +984,9 @@ export function useRadio(preview = false) {
         !terminadaRef.current,
       );
       let resultado: EstadoSenal;
-      if (siguienteAlTermino) {
+      if (mantenerPistaActual && actual) {
+        resultado = { tipo: "cancion", cancion: actual };
+      } else if (siguienteAlTermino) {
         resultado = { tipo: "cancion", cancion: siguienteAlTermino };
       } else if (senalEnCache && actual) {
         resultado = { tipo: "cancion", cancion: actual };
@@ -1171,6 +1185,30 @@ export function useRadio(preview = false) {
       setSilencio(null);
       if (resultado.tipo === "cancion") {
         const nueva = resultado.cancion;
+        const actual = cancionRef.current;
+        const mantenerPistaActual = Boolean(
+          actual?.audioUrl &&
+            pistaCargadaRef.current &&
+            !pausaDeseadaRef.current &&
+            !terminadaRef.current &&
+            !reconectarFuenteRef.current &&
+            mismaReproduccion(
+              actual,
+              pistaCargadaRef.current,
+              empezoMsRef.current,
+            ),
+        );
+        if (
+          mantenerPistaActual &&
+          !mismaReproduccion(
+            nueva,
+            pistaCargadaRef.current,
+            empezoMsRef.current,
+          )
+        ) {
+          programar(RADIO_CONFIG.maximoMs);
+          return;
+        }
         if (
           (sonandoRef.current || cargandoRef.current) &&
           senalAnteriorALaReproduccionActual(nueva, empezoMsRef.current)
@@ -1351,13 +1389,13 @@ export function useRadio(preview = false) {
             return;
           }
 
-          if (
-            !mismaReproduccion(
-              senal,
-              pistaCargadaRef.current,
-              empezoMsRef.current,
-            )
-          ) {
+          const mismaPistaEnAudio = mismaReproduccion(
+            senal,
+            pistaCargadaRef.current,
+            empezoMsRef.current,
+          );
+          if (!mismaPistaEnAudio) {
+            if (!el.ended && !terminadaRef.current) return;
             pistaCargadaRef.current = senal.id;
             terminadaRef.current = false;
             fijarPista(senal.empezoISO, senal.duracionSeg);
