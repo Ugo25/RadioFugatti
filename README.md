@@ -1,7 +1,7 @@
 <h1 align="center">Radio Fugatti</h1>
 
 <p align="center">
-  <img src="./public/fugatti-propaganda.png" alt="Fugatti Propaganda" width="200">
+  <img src="./public/fugatti-logo.png" alt="Fugatti Propaganda" width="200">
 </p>
 
 La web del **Festival Fugatti**: una radio en vivo que transmite la música de la casa, sincronizada contra el reloj del mundo, más el panel privado para administrarla.
