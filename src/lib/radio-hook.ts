@@ -61,6 +61,7 @@ function asignarFuente(
   if (memoria) memoriaDe.set(el, memoria);
   fuenteDe.set(el, fuente);
   el.src = memoria ?? fuente;
+  el.load();
 }
 
 const mismaFuente = (el: HTMLAudioElement, fuente: string) =>
