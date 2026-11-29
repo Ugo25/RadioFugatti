@@ -73,10 +73,10 @@ const mismaFuente = (el: HTMLAudioElement, fuente: string) =>
 const WAV_SILENCIO =
   "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
 
-function desbloquearReproduccion(el: HTMLAudioElement) {
+function desbloquearReproduccion(el: HTMLAudioElement, forzar = false) {
   // Solo hace falta primar el elemento una vez. Reproducir y pausar la pista
   // real en cada toque puede cancelar el intento de reanudarla en móviles.
-  if (el.src) return;
+  if (el.src && !forzar) return;
   el.src = WAV_SILENCIO;
   const fuente = el.src;
   try {
@@ -320,6 +320,8 @@ export function useRadio(preview = false) {
   const sonandoRef = useRef(false);
   const pausaDeseadaRef = useRef(false);
   const pistaCargadaRef = useRef("");
+  const transicionPendienteRef = useRef(false);
+  const transicionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // La pista que suena llegó al final de su archivo: el relevo puede caer un
   // poco después (los relojes no coinciden exactamente) y no hay que
   // re-sintonizar lo que ya terminó.
@@ -328,6 +330,8 @@ export function useRadio(preview = false) {
   const vivirRef = useRef<() => void>(() => {});
   const cancionRef = useRef<Cancion | null>(null);
   const senalRecibidaMsRef = useRef<number | null>(null);
+  const ocultoDesdeRef = useRef<number | null>(null);
+  const reconectarFuenteRef = useRef(false);
   const setCancion = useCallback((nueva: Cancion | null) => {
     cancionRef.current = nueva;
     senalRecibidaMsRef.current = nueva ? Date.now() : null;
@@ -411,15 +415,19 @@ export function useRadio(preview = false) {
       const alTerminar = () => {
         if (
           audioRef.current !== el ||
-          posicionandoRef.current ||
           pausaDeseadaRef.current ||
-          cortadaPorSilencioRef.current
+          cortadaPorSilencioRef.current ||
+          !el.ended
         ) {
           return;
         }
         sonandoRef.current = false;
         setSonando(false);
         terminadaRef.current = true;
+        if (viviendoRef.current) {
+          transicionPendienteRef.current = true;
+          return;
+        }
         vivirRef.current();
       };
       const alBuscar = () => {
@@ -579,6 +587,9 @@ export function useRadio(preview = false) {
   const cortarPorSilencio = useCallback(
     (estado: Silencio) => {
       operacionRef.current?.abort();
+      transicionPendienteRef.current = false;
+      if (transicionTimerRef.current) clearTimeout(transicionTimerRef.current);
+      transicionTimerRef.current = null;
       setSilencio(estado);
       setCancion(null);
       setAviso(
@@ -762,6 +773,7 @@ export function useRadio(preview = false) {
         // con su toque. Cambiar de elemento a mitad de sesión dejaba la radio
         // muda en el móvil hasta el siguiente play.
         const el = obtenerAudio();
+        const reconectarFuente = reconectarFuenteRef.current;
 
         // Si la canción siguiente ya venía reservada en memoria, se usa tal
         // cual: mismo elemento, sin conexión nueva. Si la reserva sigue
@@ -781,13 +793,15 @@ export function useRadio(preview = false) {
           }
         }
         const lista = reservaRef.current;
-        const reutilizandoFuente = mismaFuente(el, url) && !el.error;
+        const reutilizandoFuente =
+          mismaFuente(el, url) && !el.error && !reconectarFuente;
         if (lista && lista.id === id && lista.blob) {
           reservaRef.current = null;
           asignarFuente(el, lista.url, lista.blob);
+          reconectarFuenteRef.current = false;
         } else {
           if (lista && lista.id !== id) soltarReserva();
-          if (!mismaFuente(el, url) || el.error) {
+          if (!mismaFuente(el, url) || el.error || reconectarFuente) {
             const memoria = sinSaltosRef.current
               ? await descargarEnMemoria(url, control.signal, alProgresar)
               : null;
@@ -796,6 +810,7 @@ export function useRadio(preview = false) {
               return;
             }
             asignarFuente(el, url, memoria ?? undefined);
+            reconectarFuenteRef.current = false;
           }
         }
 
@@ -861,6 +876,8 @@ export function useRadio(preview = false) {
         }
         if (situado !== "listo") {
           if (!el.paused) el.pause();
+          sonandoRef.current = false;
+          setSonando(false);
           // Un audio que se quedó esperando una conexión colgada, o que falló,
           // no vale para el siguiente intento: se suelta su fuente.
           if (situado === "sin-datos" || situado === "fallo")
@@ -884,12 +901,18 @@ export function useRadio(preview = false) {
         if (operacionRef.current !== control) return;
         if (!arranco) {
           if (!el.paused) el.pause();
+          sonandoRef.current = false;
+          setSonando(false);
           setAviso(TEXTOS.tarda);
           return;
         }
         marcarSonando();
       } catch {
-        if (!control.signal.aborted) setAviso(TEXTOS.falloReproductor);
+        if (!control.signal.aborted) {
+          sonandoRef.current = false;
+          setSonando(false);
+          setAviso(TEXTOS.falloReproductor);
+        }
       } finally {
         if (operacionRef.current === control) {
           posicionandoRef.current = false;
@@ -911,7 +934,10 @@ export function useRadio(preview = false) {
   // solo orden de principio a fin, así que un toque en el botón la corta lo
   // mismo mientras pide la señal que mientras carga el audio.
   const vivir = useCallback(async () => {
-    if (viviendoRef.current) return;
+    if (viviendoRef.current) {
+      if (terminadaRef.current) transicionPendienteRef.current = true;
+      return;
+    }
     viviendoRef.current = true;
     const control = new AbortController();
     operacionRef.current?.abort();
@@ -1054,6 +1080,7 @@ export function useRadio(preview = false) {
 
       pistaCargadaRef.current = alAire.id;
       terminadaRef.current = false;
+      transicionPendienteRef.current = false;
       pausaDeseadaRef.current = false;
       fijarPista(alAire.empezoISO, alAire.duracionSeg);
 
@@ -1070,11 +1097,21 @@ export function useRadio(preview = false) {
     } catch {
       if (!control.signal.aborted) setAviso(TEXTOS.falloRed);
     } finally {
+      const repetirTransicion = transicionPendienteRef.current;
+      transicionPendienteRef.current = false;
       viviendoRef.current = false;
       // Si el audio siguió con otra orden, esa es la que cierra la carga.
       if (operacionRef.current === control) {
         cargandoRef.current = false;
         setIniciando(false);
+      }
+      if (repetirTransicion && !pausaDeseadaRef.current) {
+        transicionTimerRef.current = setTimeout(() => {
+          transicionTimerRef.current = null;
+          if (!pausaDeseadaRef.current && !cortadaPorSilencioRef.current) {
+            vivirRef.current();
+          }
+        }, 0);
       }
     }
   }, [cortarPorSilencio, fijarPista, precargar, sonarBiblioteca]);
@@ -1091,8 +1128,19 @@ export function useRadio(preview = false) {
     // gesto, y el play() de más tarde (con la red ya contestada) cuenta como
     // automático si no se abrió la puerta aquí.
     const audio = obtenerAudio();
-    desbloquearReproduccion(audio);
+    desbloquearReproduccion(audio, reconectarFuenteRef.current);
     if (cargandoRef.current) {
+      if (reconectarFuenteRef.current) {
+        pausaDeseadaRef.current = false;
+        transicionPendienteRef.current = viviendoRef.current;
+        operacionRef.current?.abort();
+        audio.pause();
+        sonandoRef.current = false;
+        setSonando(false);
+        setAviso(TEXTOS.conectando);
+        if (!viviendoRef.current) void vivir();
+        return;
+      }
       // Mientras pide la señal, carga o sintoniza, el botón corta la espera.
       pausaDeseadaRef.current = true;
       operacionRef.current?.abort();
@@ -1102,13 +1150,20 @@ export function useRadio(preview = false) {
     }
     if (sonandoRef.current) {
       pausaDeseadaRef.current = true;
+      transicionPendienteRef.current = false;
+      if (transicionTimerRef.current) clearTimeout(transicionTimerRef.current);
+      transicionTimerRef.current = null;
       audio.pause();
       sonandoRef.current = false;
       setSonando(false);
     } else {
       pausaDeseadaRef.current = false;
       reintentoRedRef.current = false;
-      if (fuenteDe.has(audio) && !audio.error) {
+      if (
+        !reconectarFuenteRef.current &&
+        fuenteDe.has(audio) &&
+        !audio.error
+      ) {
         void audio.play().catch(() => {});
       }
       void vivir();
@@ -1118,6 +1173,7 @@ export function useRadio(preview = false) {
   useEffect(() => {
     if (!conectada) return;
     let vivo = true;
+    let numeroConsulta = 0;
     let timer: ReturnType<typeof setTimeout>;
 
     const programar = (ms: number) => {
@@ -1126,8 +1182,9 @@ export function useRadio(preview = false) {
     };
 
     const consultar = async () => {
+      const consulta = ++numeroConsulta;
       const resultado = await pedirSenal();
-      if (!vivo) return;
+      if (!vivo || consulta !== numeroConsulta) return;
       if (resultado.tipo === "sinRespuesta") {
         // La red no contestó: no se cambia nada y se vuelve a pedir en 5 s.
         programar(5_000);
@@ -1187,10 +1244,32 @@ export function useRadio(preview = false) {
 
     consultar();
     const alVolver = () => {
-      if (document.visibilityState === "visible") {
-        clearTimeout(timer);
-        consultar();
+      if (document.visibilityState === "hidden") {
+        ocultoDesdeRef.current = Date.now();
+        return;
       }
+      if (document.visibilityState !== "visible") return;
+      const ocultoDesde = ocultoDesdeRef.current;
+      ocultoDesdeRef.current = null;
+      const audio = audioRef.current;
+      if (
+        ocultoDesde !== null &&
+        Date.now() - ocultoDesde > 10_000 &&
+        pistaCargadaRef.current &&
+        !pausaDeseadaRef.current &&
+        audio &&
+        (audio.paused ||
+          audio.error !== null ||
+          audio.networkState === HTMLMediaElement.NETWORK_NO_SOURCE)
+      ) {
+        reconectarFuenteRef.current = true;
+        if (cargandoRef.current) operacionRef.current?.abort();
+        sonandoRef.current = false;
+        setSonando(false);
+        setAviso(TEXTOS.tarda);
+      }
+      clearTimeout(timer);
+      consultar();
     };
     document.addEventListener("visibilitychange", alVolver);
     return () => {
@@ -1367,6 +1446,9 @@ export function useRadio(preview = false) {
   useEffect(() => {
     return () => {
       operacionRef.current?.abort();
+      transicionPendienteRef.current = false;
+      if (transicionTimerRef.current) clearTimeout(transicionTimerRef.current);
+      transicionTimerRef.current = null;
       desconectarAudioRef.current?.();
       desconectarAudioRef.current = null;
       if (audioRef.current) soltarElemento(audioRef.current);
