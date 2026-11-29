@@ -338,6 +338,7 @@ export function useRadio(preview = false) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const desconectarAudioRef = useRef<(() => void) | null>(null);
   const cortadaPorSilencioRef = useRef(false);
+  const reintentoRedRef = useRef(false);
 
   const empezoMsRef = useRef<number | null>(null);
   const duracionRef = useRef(0);
@@ -378,6 +379,7 @@ export function useRadio(preview = false) {
   const marcarSonando = useCallback(() => {
     pausaDeseadaRef.current = false;
     cortadaPorSilencioRef.current = false;
+    reintentoRedRef.current = false;
     terminadaRef.current = false;
     if (!sonandoRef.current) {
       sonandoRef.current = true;
@@ -427,17 +429,42 @@ export function useRadio(preview = false) {
         if (vivo === null) return;
         if (Math.abs(el.currentTime - vivo) > 2.5) moverA(el, vivo);
       };
+      const alFallar = () => {
+        if (
+          audioRef.current !== el ||
+          cargandoRef.current ||
+          posicionandoRef.current ||
+          pausaDeseadaRef.current ||
+          cortadaPorSilencioRef.current ||
+          !pistaCargadaRef.current ||
+          fuenteDe.get(el) !== cancionRef.current?.audioUrl
+        ) {
+          return;
+        }
+        const error = el.error;
+        if (error?.code !== 2 || reintentoRedRef.current) return;
+        reintentoRedRef.current = true;
+        console.warn(
+          "[radio] fallo de red en el audio; se vuelve a consultar la señal:",
+          error.message,
+        );
+        sonandoRef.current = false;
+        setSonando(false);
+        vivirRef.current();
+      };
 
       el.addEventListener("play", alReproducir);
       el.addEventListener("pause", alPausar);
       el.addEventListener("ended", alTerminar);
       el.addEventListener("seeking", alBuscar);
+      el.addEventListener("error", alFallar);
 
       return () => {
         el.removeEventListener("play", alReproducir);
         el.removeEventListener("pause", alPausar);
         el.removeEventListener("ended", alTerminar);
         el.removeEventListener("seeking", alBuscar);
+        el.removeEventListener("error", alFallar);
       };
     },
     [marcarSonando, moverA, posicionViva],
@@ -774,6 +801,20 @@ export function useRadio(preview = false) {
 
         let situado = await situar(el);
 
+        if (
+          situado === "fallo" &&
+          el.error?.code === 2 &&
+          !memoriaDe.get(el)
+        ) {
+          console.warn(
+            "[radio] fallo de red al cargar una pista; se reintenta el archivo:",
+            url,
+          );
+          asignarFuente(el, url);
+          el.load();
+          situado = await situar(el);
+        }
+
         // Si esta primera carga no pudo situarse, se intenta con el archivo en
         // memoria. Al resincronizar una fuente ya abierta no se baja la canción
         // entera solo porque el salto agotó su plazo.
@@ -1066,6 +1107,7 @@ export function useRadio(preview = false) {
       setSonando(false);
     } else {
       pausaDeseadaRef.current = false;
+      reintentoRedRef.current = false;
       if (fuenteDe.has(audio) && !audio.error) {
         void audio.play().catch(() => {});
       }
