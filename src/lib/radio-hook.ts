@@ -540,9 +540,12 @@ export function useRadio(preview = false) {
       el: HTMLAudioElement,
       vigente: () => boolean,
       senal: AbortSignal,
+      fuenteEsperada: string,
     ): Promise<Situado> => {
       if (!vigente()) return "cortada";
       if (posicionViva() === null) return "sin-punto";
+      const metadatosDeFuenteLista = () =>
+        el.readyState >= 1 && el.currentSrc === fuenteEsperada;
       const enElPunto = () => {
         const vivo = posicionViva();
         return (
@@ -570,10 +573,10 @@ export function useRadio(preview = false) {
       ]);
       if (!vigente()) return "cortada";
 
-      if (el.readyState < 1) {
-        // El navegador ya dio el audio por fallido: no hay nada que esperar.
+      while (!metadatosDeFuenteLista()) {
+        // El audio puede conservar brevemente el readyState de la fuente
+        // anterior después de cambiar src; no se debe saltar usando esos datos.
         if (el.error) return "fallo";
-        // Sin play() no hay red que esperar: el plazo es fijo.
         const espera = await esperarA(
           el,
           ["loadedmetadata"],
@@ -584,8 +587,9 @@ export function useRadio(preview = false) {
         );
         if (!vigente() || espera === "cortada") return "cortada";
         if (espera === "fallo") return "fallo";
-        if (el.readyState < 1) {
-          return espera === "plazo" ? "plazo" : "sin-datos";
+        if (!metadatosDeFuenteLista()) {
+          if (espera === "plazo") return "plazo";
+          if (espera === "sin-datos") return "sin-datos";
         }
       }
 
@@ -684,7 +688,12 @@ export function useRadio(preview = false) {
         if (operacionRef.current !== control || !vigente()) return "cortada";
         posicionandoRef.current = true;
         try {
-          return await posicionarEnVivo(el, vigente, control.signal);
+          return await posicionarEnVivo(
+            el,
+            vigente,
+            control.signal,
+            el.src,
+          );
         } finally {
           if (operacionRef.current === control) posicionandoRef.current = false;
         }
