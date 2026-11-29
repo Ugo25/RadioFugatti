@@ -1551,7 +1551,22 @@ export function useRadio(preview = false) {
   const [, setTic] = useState(0);
   useEffect(() => {
     if (!cancion?.empezoISO) return;
-    const t = setInterval(() => setTic((n) => n + 1), 1000);
+    const t = setInterval(() => {
+      setTic((n) => n + 1);
+      const audio = audioRef.current;
+      if (
+        !terminadaRef.current &&
+        !pausaDeseadaRef.current &&
+        !cortadaPorSilencioRef.current &&
+        audio?.ended &&
+        fuenteDe.get(audio) === cancionRef.current?.audioUrl
+      ) {
+        sonandoRef.current = false;
+        setSonando(false);
+        terminadaRef.current = true;
+        vivirRef.current();
+      }
+    }, 1000);
     return () => clearInterval(t);
   }, [cancion?.empezoISO]);
 
