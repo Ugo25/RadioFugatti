@@ -99,7 +99,11 @@ export function convertirAMp3(
 
     let hijo: ChildProcessByStdio<null, null, Readable>;
     try {
-      hijo = spawn(ffmpeg, args, { stdio: ["ignore", "ignore", "pipe"] });
+      hijo = spawn(
+        /*turbopackIgnore: true*/ ffmpeg,
+        args,
+        { stdio: ["ignore", "ignore", "pipe"] },
+      );
     } catch (error) {
       console.warn("[convertir-audio] no se pudo lanzar ffmpeg:", error);
       resolve(false);

@@ -380,22 +380,31 @@ export function useRadio(preview = false) {
     (el: HTMLAudioElement) => {
       el.addEventListener("play", () => {
         // Mientras se sitúa el audio suena en silencio: todavía no está sonando.
-        if (audioRef.current !== el || posicionandoRef.current) return;
+        if (
+          audioRef.current !== el ||
+          posicionandoRef.current ||
+          pausaDeseadaRef.current
+        ) {
+          return;
+        }
         marcarSonando();
       });
       el.addEventListener("pause", () => {
         if (audioRef.current !== el) return;
-        if (posicionandoRef.current) {
-          pausaDeseadaRef.current = true;
-          operacionRef.current?.abort();
-        }
         if (sonandoRef.current) {
           sonandoRef.current = false;
           setSonando(false);
         }
       });
       el.addEventListener("ended", () => {
-        if (audioRef.current !== el || posicionandoRef.current) return;
+        if (
+          audioRef.current !== el ||
+          posicionandoRef.current ||
+          pausaDeseadaRef.current ||
+          cortadaPorSilencioRef.current
+        ) {
+          return;
+        }
         sonandoRef.current = false;
         setSonando(false);
         terminadaRef.current = true;
@@ -963,7 +972,10 @@ export function useRadio(preview = false) {
     if (sonandoRef.current) {
       pausaDeseadaRef.current = true;
       audio.pause();
+      sonandoRef.current = false;
+      setSonando(false);
     } else {
+      pausaDeseadaRef.current = false;
       if (fuenteDe.has(audio) && !audio.error) {
         void audio.play().catch(() => {});
       }
@@ -1267,6 +1279,8 @@ export function useRadio(preview = false) {
       ? TEXTOS.vistaPrevia
       : !conectada
         ? ""
+        : iniciando
+          ? TEXTOS.sintonizando
         : !sonando && !silencio
           ? TEXTOS.esperaPrimerToque
           : "");

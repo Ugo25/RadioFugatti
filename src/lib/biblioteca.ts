@@ -443,7 +443,7 @@ export async function agregarArchivo(
         archivo = `${id}.mp3`;
         ruta = path.join(DIR_BIBLIOTECA, archivo);
         moverArchivo(tmpSalida, ruta);
-        datosFinales = fs.readFileSync(ruta);
+        datosFinales = fs.readFileSync(/*turbopackIgnore: true*/ ruta);
         try {
           const meta = await parseFile(ruta, { duration: true });
           const realMs = Math.round((meta.format.duration ?? 0) * 1000);

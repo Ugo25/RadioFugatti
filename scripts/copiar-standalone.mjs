@@ -1,4 +1,5 @@
 import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 
 const raiz = process.cwd();
@@ -21,6 +22,25 @@ if (existsSync(imgSharp)) {
 const sharpDirecto = path.join(standalone, "node_modules", "sharp");
 if (existsSync(sharpDirecto)) {
   rmSync(sharpDirecto, { recursive: true, force: true });
+}
+
+const requerirDesdeProyecto = createRequire(path.join(raiz, "package.json"));
+const carpetaFfmpeg = path.dirname(
+  requerirDesdeProyecto.resolve("ffmpeg-static"),
+);
+const binarioFfmpeg = requerirDesdeProyecto("ffmpeg-static");
+if (typeof binarioFfmpeg === "string" && existsSync(binarioFfmpeg)) {
+  const destinoFfmpeg = path.join(standalone, "node_modules", "ffmpeg-static");
+  mkdirSync(path.dirname(destinoFfmpeg), { recursive: true });
+  cpSync(carpetaFfmpeg, destinoFfmpeg, { recursive: true });
+  const destinoBinario = path.join(
+    destinoFfmpeg,
+    path.basename(binarioFfmpeg),
+  );
+  if (path.resolve(binarioFfmpeg) !== path.resolve(destinoBinario)) {
+    cpSync(binarioFfmpeg, destinoBinario);
+  }
+  console.log("FFmpeg estático incluido en el standalone.");
 }
 
 
